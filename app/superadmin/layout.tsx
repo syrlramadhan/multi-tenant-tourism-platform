@@ -13,6 +13,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { getWebSlugFromTenantId } from "@/lib/tenant/web-slugs";
 
 export default async function SuperadminLayout({
   children,
@@ -21,12 +22,13 @@ export default async function SuperadminLayout({
 }) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/web-a/login");
+    // /login is the current website's login page (or web-a's when routing by path)
+    redirect("/login");
   }
 
   // Superadmin guard
   if (!user.isSuperadmin) {
-    redirect("/web-a/dashboard");
+    redirect(`/${getWebSlugFromTenantId(user.tenantMemberships[0]?.tenantId ?? "")}/dashboard`);
   }
 
   const navItems = [

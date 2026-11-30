@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save, Trash2, Check, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,11 @@ import { ContentAttributionBox } from "@/components/shared/uploader-avatar";
 import type { DestinationItem } from "@/lib/db/mock-data";
 
 export function DestinationForm({
+  web,
   initialData,
   attribution,
 }: {
+  web: string;
   initialData?: DestinationItem;
   attribution?: {
     createdByName: string;
@@ -28,9 +30,6 @@ export function DestinationForm({
   };
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const pathParts = pathname?.split("/").filter(Boolean) || [];
-  const web = pathParts[0]?.startsWith("web-") ? pathParts[0] : (pathParts[1]?.startsWith("web-") ? pathParts[1] : "web-a");
   const backHref = `/${web}/dashboard/destinations`;
   const isEdit = !!initialData;
 

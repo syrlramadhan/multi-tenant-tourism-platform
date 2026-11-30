@@ -6,7 +6,7 @@ import { AccountSettings } from "@/components/shared/account-settings";
 export default async function SuperadminAccountPage() {
   const session = await getCurrentUser();
   const user = session ? await db.getUserById(session.userId) : null;
-  if (!user) redirect("/web-a/login");
+  if (!user) redirect("/login");
 
   return <AccountSettings name={user.name} login={user.email} />;
 }

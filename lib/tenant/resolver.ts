@@ -1,30 +1,15 @@
 import { headers, cookies } from "next/headers";
 import { db } from "../db";
 import type { TenantData } from "../db/mock-data";
+import { WEB_SLUG_HEADER, isWebSlug, resolveTenantFromWebParam } from "./web-slugs";
+
+export { WEB_SLUGS, isWebSlug, resolveTenantFromWebParam, getWebSlugFromTenantId } from "./web-slugs";
+export type { WebSlug } from "./web-slugs";
 
 export interface ResolvedTenantContext {
   tenant: TenantData;
   host: string;
   isCustomDomain: boolean;
-}
-
-/** URL segments of the websites; web-x maps to tenant id tenant-x. */
-export const WEB_SLUGS = ["web-a", "web-b", "web-c", "web-d", "web-e"] as const;
-export type WebSlug = (typeof WEB_SLUGS)[number];
-
-export function isWebSlug(value: string): value is WebSlug {
-  return (WEB_SLUGS as readonly string[]).includes(value);
-}
-
-/** Accepts web-x, wisata-x (tenant slug) or tenant-x; anything else falls back to tenant-a. */
-export function resolveTenantFromWebParam(webParam?: string): string {
-  const letter = webParam?.toLowerCase().match(/^(?:web|wisata|tenant)-([a-z])$/)?.[1];
-  return letter && isWebSlug(`web-${letter}`) ? `tenant-${letter}` : "tenant-a";
-}
-
-export function getWebSlugFromTenantId(tenantId: string): WebSlug {
-  const slug = `web-${tenantId.replace(/^tenant-/, "")}`;
-  return isWebSlug(slug) ? slug : "web-a";
 }
 
 /**
@@ -44,6 +29,12 @@ export async function resolveCurrentTenant(explicitSlugOrId?: string): Promise<T
   }
 
   const reqHeaders = await headers();
+  const webFromProxy = reqHeaders.get(WEB_SLUG_HEADER) ?? "";
+  if (isWebSlug(webFromProxy)) {
+    const byProxy = await db.getTenantById(resolveTenantFromWebParam(webFromProxy));
+    if (byProxy) return byProxy;
+  }
+
   const host = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host") || "localhost:3000";
   const hostname = host.split(":")[0].toLowerCase();
 

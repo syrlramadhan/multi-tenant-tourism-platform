@@ -34,5 +34,5 @@ export default async function EditDestinationPage({
     publishedAt: destination.publishedAt,
   };
 
-  return <DestinationForm initialData={destination} attribution={attribution} />;
+  return <DestinationForm web={web} initialData={destination} attribution={attribution} />;
 }

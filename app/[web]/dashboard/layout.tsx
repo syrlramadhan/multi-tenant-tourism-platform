@@ -245,7 +245,7 @@ export default async function TenantDashboardLayout({
                 <KeyRound className="h-4 w-4" />
               </Link>
               <Link
-                href="/api/auth/logout"
+                href={`/api/auth/logout?web=${web}`}
                 title="Keluar"
                 className="text-rose-500 hover:text-rose-300 p-1.5 rounded hover:bg-white/10 transition-colors"
               >
