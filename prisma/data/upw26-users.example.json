@@ -1,0 +1,13 @@
+{
+  "source": "Contoh format. Salin menjadi upw26-users.json (file asli tidak masuk git karena berisi data pribadi).",
+  "websites": [
+    {
+      "tenantId": "tenant-a",
+      "website": "Nusavista",
+      "users": [
+        { "nim": "2500001", "name": "Nama Mahasiswa Satu" },
+        { "nim": "2500002", "name": "Nama Mahasiswa Dua" }
+      ]
+    }
+  ]
+}

@@ -12,11 +12,39 @@ import type { TenantData } from "@/lib/db/mock-data";
 interface LoginClientProps {
   web: string;
   tenant: TenantData;
+  showDemoAccounts: boolean;
 }
 
-export function WebLoginClient({ web, tenant }: LoginClientProps) {
+type DemoAccount = { name: string; email: string };
+
+// Accounts from the development seed (prisma/seed.ts); they do not exist in production.
+const DEMO_ACCOUNTS: Record<string, { admin: DemoAccount; author: DemoAccount }> = {
+  "web-a": {
+    admin: { name: "Syahrul Ramadhan", email: "syahrul@wisata-a.com" },
+    author: { name: "Ahmad Fadillah", email: "ahmad@wisata-a.com" },
+  },
+  "web-b": {
+    admin: { name: "Rahmawati Kusuma", email: "rahma@wisata-b.com" },
+    author: { name: "Budi Santoso", email: "budi@wisata-b.com" },
+  },
+  "web-c": {
+    admin: { name: "Siti Nurhaliza", email: "siti@wisata-c.com" },
+    author: { name: "Dimas Wicaksono", email: "dimas@wisata-c.com" },
+  },
+  "web-d": {
+    admin: { name: "Rizal Pratama", email: "rizal@wisata-d.com" },
+    author: { name: "Nadia Putri", email: "nadia@wisata-d.com" },
+  },
+  "web-e": {
+    admin: { name: "Laras Wulandari", email: "laras@wisata-e.com" },
+    author: { name: "Fajar Nugroho", email: "fajar@wisata-e.com" },
+  },
+};
+const DEMO_WEBS = Object.keys(DEMO_ACCOUNTS);
+
+export function WebLoginClient({ web, tenant, showDemoAccounts }: LoginClientProps) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -30,7 +58,7 @@ export function WebLoginClient({ web, tenant }: LoginClientProps) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, web }),
+        body: JSON.stringify({ identifier, password, web }),
       });
 
       const data = await res.json();
@@ -53,36 +81,21 @@ export function WebLoginClient({ web, tenant }: LoginClientProps) {
   };
 
   const handleQuickLogin = (quickEmail: string) => {
-    setEmail(quickEmail);
+    setIdentifier(quickEmail);
     setPassword("password123");
     setError(null);
   };
 
-  // Demo accounts configured for this specific website
-  const getDemoAccounts = () => {
-    if (web === "web-b") {
-      return {
-        admin: { name: "Rahmawati Kusuma (Website Admin)", email: "rahma@wisata-b.com" },
-        author: { name: "Budi Santoso (Content Manager)", email: "budi@wisata-b.com" },
-        other: { name: "Ahmad Fadillah (Akun Web A - Tes Blokir)", email: "ahmad@wisata-a.com" },
-      };
-    }
-    if (web === "web-c") {
-      return {
-        admin: { name: "Siti Nurhaliza (Website Admin)", email: "siti@wisata-c.com" },
-        author: { name: "Dimas Wicaksono (Content Manager)", email: "dimas@wisata-c.com" },
-        other: { name: "Budi Santoso (Akun Web B - Tes Blokir)", email: "budi@wisata-b.com" },
-      };
-    }
-    // Default Web A
-    return {
-      admin: { name: "Syahrul Ramadhan (Website Admin)", email: "syahrul@wisata-a.com" },
-      author: { name: "Ahmad Fadillah (Content Manager)", email: "ahmad@wisata-a.com" },
-      other: { name: "Rahmawati Kusuma (Akun Web B - Tes Blokir)", email: "rahma@wisata-b.com" },
-    };
+  // The "blocked" example is the admin of the next website, who has no access to this one.
+  const otherWeb = DEMO_WEBS[(DEMO_WEBS.indexOf(web) + 1) % DEMO_WEBS.length];
+  const demo = {
+    admin: { ...DEMO_ACCOUNTS[web].admin, name: `${DEMO_ACCOUNTS[web].admin.name} (Website Admin)` },
+    author: { ...DEMO_ACCOUNTS[web].author, name: `${DEMO_ACCOUNTS[web].author.name} (Content Manager)` },
+    other: {
+      ...DEMO_ACCOUNTS[otherWeb].admin,
+      name: `${DEMO_ACCOUNTS[otherWeb].admin.name} (Akun Web ${otherWeb.slice(-1).toUpperCase()} - Tes Blokir)`,
+    },
   };
-
-  const demo = getDemoAccounts();
 
   return (
     <div className="min-h-screen bg-[#f6f9fc] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -118,14 +131,15 @@ export function WebLoginClient({ web, tenant }: LoginClientProps) {
 
               <div>
                 <label className="text-xs font-medium text-[#0d253d] block mb-1.5">
-                  Alamat Email
+                  Email atau NIM
                 </label>
                 <Input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="nama@wisata.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
+                  placeholder="nama@wisata.com atau NIM"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   className="text-xs"
                 />
               </div>
@@ -157,6 +171,7 @@ export function WebLoginClient({ web, tenant }: LoginClientProps) {
             </form>
 
             {/* Quick-fill demo section */}
+            {showDemoAccounts && (
             <div className="mt-8 pt-6 border-t border-[#e3e8ee] space-y-3">
               <span className="text-[11px] font-semibold text-[#64748d] uppercase tracking-wider block">
                 Akun Demo Uji Coba
@@ -248,6 +263,7 @@ export function WebLoginClient({ web, tenant }: LoginClientProps) {
                 </code>
               </div>
             </div>
+            )}
           </CardContent>
         </Card>
       </div>

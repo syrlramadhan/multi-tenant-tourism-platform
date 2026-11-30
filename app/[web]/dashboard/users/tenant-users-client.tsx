@@ -29,6 +29,7 @@ export function TenantUsersClient({
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("password123");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<"WEBSITE_ADMIN" | "CONTENT_MANAGER">("CONTENT_MANAGER");
@@ -47,6 +48,7 @@ export function TenantUsersClient({
         body: JSON.stringify({
           name,
           email,
+          username,
           password,
           phone,
           tenantId,
@@ -64,6 +66,7 @@ export function TenantUsersClient({
       setShowModal(false);
       setName("");
       setEmail("");
+      setUsername("");
       setPhone("");
       router.refresh();
     } catch (err: unknown) {
@@ -106,7 +109,10 @@ export function TenantUsersClient({
                   <td className="py-3 px-4">
                     <UploaderAvatar name={u.name} avatarUrl={u.avatarUrl} compact />
                   </td>
-                  <td className="py-3 px-4 text-[#0d253d] font-medium">{u.email}</td>
+                  <td className="py-3 px-4 text-[#0d253d] font-medium">
+                    {u.email}
+                    {u.username && <div className="text-[10px] text-[#64748d] font-normal">NIM / Username: {u.username}</div>}
+                  </td>
                   <td className="py-3 px-4 text-[#64748d]">{u.phone || "-"}</td>
                   <td className="py-3 px-4">
                     <Badge variant={membership?.role === "WEBSITE_ADMIN" ? "subdued" : "neutral"}>
@@ -167,6 +173,15 @@ export function TenantUsersClient({
                   placeholder="rina@wisata.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#0d253d] font-medium mb-1">NIM / Username (opsional, untuk login)</label>
+                <Input
+                  placeholder="Misal: 2546001"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
 

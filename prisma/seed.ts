@@ -8,54 +8,18 @@ import {
   INITIAL_DOCUMENTATIONS,
   INITIAL_FASHION,
   INITIAL_GROCERIES,
-  INITIAL_TENANTS,
   INITIAL_TOUR_GUIDES,
   INITIAL_USERS,
   INITIAL_VEHICLES,
 } from "../lib/db/mock-data";
+import { omit, seedWebsites } from "./seed-common";
 
+// Development / testing data (demo accounts with password123). Production uses prisma/seed-production.ts.
 const prisma = new PrismaClient();
-
-const ROLES = ["SUPERADMIN", "WEBSITE_ADMIN", "CONTENT_MANAGER"];
-
-const FEATURES = [
-  { key: "destinations", name: "Destinasi Wisata", description: "Objek wisata alam, bahari, cagar budaya" },
-  { key: "accommodations", name: "Akomodasi", description: "Hotel, resor pantai, homestay, vila, glamping" },
-  { key: "fashion", name: "Fashion & Souvenir", description: "Kain batik, tenun, kemeja pantai, suvenir khas" },
-  { key: "vehicles", name: "Kendaraan", description: "Speedboat, mobil car rental, motor, jeep 4x4" },
-  { key: "culinary", name: "Kuliner", description: "Resto seafood, kedai kopi lereng, kuliner tradisional" },
-  { key: "tour_guides", name: "Tour Guide", description: "Pemandu diving, pemandu sejarah cagar budaya" },
-  { key: "groceries", name: "Sembako", description: "Toko kebutuhan pokok pesisir & hasil bumi" },
-  { key: "documentations", name: "Dokumentasi", description: "Liputan festival tahunan, galeri acara, video" },
-];
-
-function omit<T extends object, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> {
-  return Object.fromEntries(Object.entries(obj).filter(([key]) => !keys.includes(key as K))) as Omit<T, K>;
-}
 
 // skipDuplicates keeps existing rows (same id / unique key), so the seed can be re-run safely.
 async function main() {
-  await prisma.role.createMany({ data: ROLES.map((name) => ({ name })), skipDuplicates: true });
-  await prisma.feature.createMany({ data: FEATURES, skipDuplicates: true });
-
-  await prisma.tenant.createMany({
-    data: INITIAL_TENANTS.map((t) => omit(t, ["domains", "brandColor", "settings", "features"])),
-    skipDuplicates: true,
-  });
-  await prisma.tenantDomain.createMany({
-    data: INITIAL_TENANTS.flatMap((t) => t.domains.map((d) => ({ ...d, tenantId: t.id }))),
-    skipDuplicates: true,
-  });
-  await prisma.websiteSetting.createMany({
-    data: INITIAL_TENANTS.map((t) => ({ ...t.settings, tenantId: t.id, brandColor: t.brandColor })),
-    skipDuplicates: true,
-  });
-  await prisma.tenantFeature.createMany({
-    data: INITIAL_TENANTS.flatMap((t) =>
-      Object.entries(t.features).map(([featureKey, isEnabled]) => ({ tenantId: t.id, featureKey, isEnabled }))
-    ),
-    skipDuplicates: true,
-  });
+  await seedWebsites(prisma, { withDomains: true });
 
   await prisma.user.createMany({
     data: INITIAL_USERS.map((u) => omit(u, ["tenantMemberships"])),

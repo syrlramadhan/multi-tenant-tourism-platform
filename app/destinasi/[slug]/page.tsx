@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { WEB_SLUGS, resolveTenantFromWebParam } from "@/lib/tenant/resolver";
 
 export default async function LegacyDestinationRedirect({
   params,
@@ -7,13 +8,10 @@ export default async function LegacyDestinationRedirect({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const destB = await db.getDestinationBySlug("tenant-b", slug);
-  if (destB) {
-    redirect(`/web-b/destinasi/${slug}`);
-  }
-  const destC = await db.getDestinationBySlug("tenant-c", slug);
-  if (destC) {
-    redirect(`/web-c/destinasi/${slug}`);
+  for (const web of WEB_SLUGS.slice(1)) {
+    if (await db.getDestinationBySlug(resolveTenantFromWebParam(web), slug)) {
+      redirect(`/${web}/destinasi/${slug}`);
+    }
   }
   redirect(`/web-a/destinasi/${slug}`);
 }

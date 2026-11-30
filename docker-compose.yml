@@ -1,10 +1,13 @@
-# Production stack for a VPS: PostgreSQL + one-shot migrations + Next.js app.
+# Production stack for a VPS: PostgreSQL + one-shot migrations/import + Next.js app.
 #
-#   cp .env.docker.example .env        # fill in the secrets
-#   docker compose up -d --build       # build, migrate, start
-#   docker compose run --rm migrate npx prisma db seed       # optional: base data (3 websites + demo accounts)
-#   docker compose run --rm migrate npm run db:seed:dummy    # optional: large dummy dataset (testing only)
+#   cp .env.docker.example .env        # fill in the secrets and the SEED_* values
+#   docker compose up -d --build       # build, migrate, import missing websites/accounts, start
+#   docker compose logs migrate        # result of the migration + import
 #   docker compose exec db pg_dump -U tourism tourism_cms > backup.sql
+#
+# Development/testing data only (never on the production database):
+#   docker compose run --rm migrate npx prisma db seed       # demo accounts (password123) + sample content
+#   docker compose run --rm migrate npm run db:seed:dummy    # large dummy dataset
 #
 # The app only listens on 127.0.0.1:${APP_PORT}; put Nginx (with HTTPS) in front of it.
 # Login cookies are marked Secure in production, so the site must be served over HTTPS.
@@ -38,9 +41,22 @@ services:
     build:
       context: .
       target: migrator
+    # Migrations, then prisma/seed-production.ts: inserts the websites, the first superadmin, the developer
+    # account and the accounts of prisma/data/upw26-users.json that are not in the database yet (existing rows untouched).
+    command: ["sh", "-c", "npx prisma migrate deploy && npm run db:seed:production"]
     environment:
       DATABASE_URL: *database-url
       DIRECT_URL: *database-url
+      SEED_SUPERADMIN_NAME: ${SEED_SUPERADMIN_NAME:-Superadmin}
+      SEED_SUPERADMIN_EMAIL: ${SEED_SUPERADMIN_EMAIL:-}
+      SEED_SUPERADMIN_PASSWORD: ${SEED_SUPERADMIN_PASSWORD:-}
+      SEED_DEVELOPER_NAME: ${SEED_DEVELOPER_NAME:-Developer}
+      SEED_DEVELOPER_EMAIL: ${SEED_DEVELOPER_EMAIL:-}
+      SEED_DEVELOPER_PASSWORD: ${SEED_DEVELOPER_PASSWORD:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
+    volumes:
+      # Personal data stays on the server (not in git or the image).
+      - ./prisma/data:/app/prisma/data:ro
     depends_on:
       db:
         condition: service_healthy

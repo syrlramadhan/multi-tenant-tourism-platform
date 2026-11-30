@@ -10,6 +10,7 @@ import {
   Shield,
   LayoutDashboard,
   LogOut,
+  KeyRound,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -35,6 +36,7 @@ export default async function SuperadminLayout({
     { label: "Feature Matrix (Modul ON/OFF)", href: "/superadmin/features", icon: Sliders },
     { label: "Semua Konten Tenant", href: "/superadmin/contents", icon: FileText },
     { label: "Log Audit Sistem", href: "/superadmin/activity-logs", icon: History },
+    { label: "Akun Saya & Kata Sandi", href: "/superadmin/akun", icon: KeyRound },
   ];
 
   return (

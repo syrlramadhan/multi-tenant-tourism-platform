@@ -30,15 +30,16 @@ function signSessionData(data: string): string {
 }
 
 /**
- * Validates user credentials and returns user payload
+ * Validates credentials; the identifier is an email address or a username (students use their NIM).
  */
 export async function authenticate(
-  email: string,
+  identifier: string,
   plainPassword: string
 ): Promise<{ success: boolean; user?: UserData; error?: string }> {
-  const user = await db.getUserByEmail(email);
+  const login = identifier.trim();
+  const user = login.includes("@") ? await db.getUserByEmail(login) : await db.getUserByUsername(login);
   if (!user) {
-    return { success: false, error: "Email atau kata sandi tidak valid." };
+    return { success: false, error: "Email/NIM atau kata sandi tidak valid." };
   }
 
   if (user.status !== "ACTIVE") {
@@ -47,7 +48,7 @@ export async function authenticate(
 
   const isMatch = bcrypt.compareSync(plainPassword, user.passwordHash);
   if (!isMatch) {
-    return { success: false, error: "Email atau kata sandi tidak valid." };
+    return { success: false, error: "Email/NIM atau kata sandi tidak valid." };
   }
 
   return { success: true, user };

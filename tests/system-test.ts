@@ -1,8 +1,9 @@
 import assert from "node:assert";
+import bcrypt from "bcryptjs";
 import { db, prisma } from "../lib/db";
 import { authenticate } from "../lib/auth";
 import { normalizeWhatsAppNumber, getWhatsAppUrl } from "../lib/utils";
-import { resolveTenantFromWebParam } from "../lib/tenant/resolver";
+import { getWebSlugFromTenantId, resolveTenantFromWebParam } from "../lib/tenant/resolver";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -80,6 +81,10 @@ async function runTestSuite() {
     assert.strictEqual(superLogin.success, true);
     assert.strictEqual(superLogin.user?.isSuperadmin, true);
 
+    const developerLogin = await authenticate("developer@tourism.id", "password123");
+    assert.strictEqual(developerLogin.success, true);
+    assert.strictEqual(developerLogin.user?.isSuperadmin, true);
+
     const adminLogin = await authenticate("syahrul@wisata-a.com", "password123");
     assert.strictEqual(adminLogin.success, true);
     assert.strictEqual(adminLogin.user?.tenantMemberships[0]?.role, "WEBSITE_ADMIN");
@@ -101,10 +106,17 @@ async function runTestSuite() {
     const tenantC = await db.getTenantByDomain("wisata-c.localhost:3000");
     assert.strictEqual(tenantC?.slug, "wisata-c");
 
-    // Endpoint parameter resolution: web-a, web-b, web-c
+    // Endpoint parameter resolution: web-a … web-e
     assert.strictEqual(resolveTenantFromWebParam("web-a"), "tenant-a");
     assert.strictEqual(resolveTenantFromWebParam("web-b"), "tenant-b");
     assert.strictEqual(resolveTenantFromWebParam("web-c"), "tenant-c");
+    assert.strictEqual(resolveTenantFromWebParam("web-d"), "tenant-d");
+    assert.strictEqual(resolveTenantFromWebParam("web-e"), "tenant-e");
+    assert.strictEqual(resolveTenantFromWebParam("web-z"), "tenant-a");
+    assert.strictEqual(getWebSlugFromTenantId("tenant-e"), "web-e");
+
+    const tenantE = await db.getTenantById("tenant-e");
+    assert.strictEqual(tenantE?.name, "Navigaratours");
   });
 
   // ---------------------------------------------------------------------------
@@ -360,6 +372,40 @@ async function runTestSuite() {
     const superAtWebC = await checkLoginAccess("superadmin@tourism.id", "password123", "web-c");
     assert.strictEqual(superAtWebC.status, 200);
     assert.strictEqual(superAtWebC.redirectTo, "/superadmin");
+  });
+
+  // ---------------------------------------------------------------------------
+  // 11. Login with NIM (username) & changing the password
+  // ---------------------------------------------------------------------------
+  await testAsync("11. NIM Login & Ganti Kata Sandi", async () => {
+    const nim = `99${Date.now().toString().slice(-8)}`;
+    const created = await db.createUser({
+      name: "Mahasiswa Uji",
+      email: `${nim}@mahasiswa.invalid`,
+      username: nim,
+      passwordHash: bcrypt.hashSync("Sementara123!", 8),
+      phone: "",
+      avatarUrl: "",
+      isSuperadmin: false,
+      status: "ACTIVE",
+      tenantMemberships: [],
+    });
+    assert.strictEqual(created.success, true);
+    cleanupIds.userIds.push(created.user!.id);
+    cleanupIds.logEntityIds.push(created.user!.id);
+
+    assert.strictEqual((await authenticate(` ${nim} `, "Sementara123!")).success, true);
+    assert.strictEqual((await authenticate(nim, "salah-sandi")).success, false);
+    assert.strictEqual((await authenticate(`${nim}@mahasiswa.invalid`, "Sementara123!")).success, true);
+
+    const duplicate = await db.createUser({ ...created.user!, email: `lain-${nim}@mahasiswa.invalid`, passwordHash: "x" });
+    assert.strictEqual(duplicate.success, false);
+
+    const hash = await db.getPasswordHash(created.user!.id);
+    assert.ok(hash && bcrypt.compareSync("Sementara123!", hash));
+    await db.updatePasswordHash(created.user!.id, bcrypt.hashSync("SandiBaru2026", 8));
+    assert.strictEqual((await authenticate(nim, "SandiBaru2026")).success, true);
+    assert.strictEqual((await authenticate(nim, "Sementara123!")).success, false);
   });
 
   console.log("\n==========================================================");

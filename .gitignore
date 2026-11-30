@@ -35,6 +35,10 @@ yarn-error.log*
 !.env.example
 !.env.docker.example
 
+# personal data for the production seed (copy it to the server manually)
+/prisma/data/*
+!/prisma/data/*.example.json
+
 # vercel
 .vercel
 

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { WebLoginClient } from "./login-client";
 
 export default async function WebLoginPage({
@@ -8,7 +8,7 @@ export default async function WebLoginPage({
   params: Promise<{ web: string }>;
 }) {
   const { web } = await params;
-  if (!["web-a", "web-b", "web-c"].includes(web)) {
+  if (!isWebSlug(web)) {
     notFound();
   }
 
@@ -17,5 +17,11 @@ export default async function WebLoginPage({
     notFound();
   }
 
-  return <WebLoginClient web={web} tenant={tenant} />;
+  return (
+    <WebLoginClient
+      web={web}
+      tenant={tenant}
+      showDemoAccounts={process.env.SHOW_DEMO_ACCOUNTS === "true"}
+    />
+  );
 }

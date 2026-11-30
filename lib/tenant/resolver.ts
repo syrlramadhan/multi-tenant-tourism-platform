@@ -8,46 +8,23 @@ export interface ResolvedTenantContext {
   isCustomDomain: boolean;
 }
 
-/**
- * Mapping between URL segment and internal tenant ID:
- * /dashboard/web-a -> tenant-a (Wisata Bahari Nusantara)
- * /dashboard/web-b -> tenant-b (Ekowisata Dataran Tinggi)
- * /dashboard/web-c -> tenant-c (Warisan Budaya & Seni Tradisi)
- */
-export function resolveTenantFromWebParam(webParam?: string): string {
-  if (!webParam) return "tenant-a";
-  const normalized = webParam.toLowerCase();
-  if (
-    normalized === "web-a" ||
-    normalized === "wisata-a" ||
-    normalized === "tenant-a" ||
-    normalized === "bahari"
-  ) {
-    return "tenant-a";
-  }
-  if (
-    normalized === "web-b" ||
-    normalized === "wisata-b" ||
-    normalized === "tenant-b" ||
-    normalized === "ekowisata"
-  ) {
-    return "tenant-b";
-  }
-  if (
-    normalized === "web-c" ||
-    normalized === "wisata-c" ||
-    normalized === "tenant-c" ||
-    normalized === "budaya"
-  ) {
-    return "tenant-c";
-  }
-  return "tenant-a";
+/** URL segments of the websites; web-x maps to tenant id tenant-x. */
+export const WEB_SLUGS = ["web-a", "web-b", "web-c", "web-d", "web-e"] as const;
+export type WebSlug = (typeof WEB_SLUGS)[number];
+
+export function isWebSlug(value: string): value is WebSlug {
+  return (WEB_SLUGS as readonly string[]).includes(value);
 }
 
-export function getWebSlugFromTenantId(tenantId: string): "web-a" | "web-b" | "web-c" {
-  if (tenantId === "tenant-b") return "web-b";
-  if (tenantId === "tenant-c") return "web-c";
-  return "web-a";
+/** Accepts web-x, wisata-x (tenant slug) or tenant-x; anything else falls back to tenant-a. */
+export function resolveTenantFromWebParam(webParam?: string): string {
+  const letter = webParam?.toLowerCase().match(/^(?:web|wisata|tenant)-([a-z])$/)?.[1];
+  return letter && isWebSlug(`web-${letter}`) ? `tenant-${letter}` : "tenant-a";
+}
+
+export function getWebSlugFromTenantId(tenantId: string): WebSlug {
+  const slug = `web-${tenantId.replace(/^tenant-/, "")}`;
+  return isWebSlug(slug) ? slug : "web-a";
 }
 
 /**

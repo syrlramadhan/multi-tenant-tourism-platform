@@ -41,10 +41,17 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { name, email, password, phone, tenantId, role, isSuperadmin } = body;
+    const username = typeof body.username === "string" ? body.username.trim() : "";
 
     if (!name || !email || !password) {
       return NextResponse.json(
         { error: "Nama, email, dan kata sandi wajib diisi." },
+        { status: 400 }
+      );
+    }
+    if (username && !/^[A-Za-z0-9._-]{3,32}$/.test(username)) {
+      return NextResponse.json(
+        { error: "NIM / username hanya boleh huruf, angka, titik, garis bawah, atau strip (3-32 karakter)." },
         { status: 400 }
       );
     }
@@ -85,9 +92,10 @@ export async function POST(request: Request) {
     const result = await db.createUser({
       name,
       email,
+      username: username || undefined,
       passwordHash,
       phone: phone || "",
-      avatarUrl: `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80`,
+      avatarUrl: "",
       isSuperadmin: isSuperadmin || false,
       status: "ACTIVE",
       tenantMemberships: memberships,
@@ -104,7 +112,7 @@ export async function POST(request: Request) {
       action: "CREATE_USER",
       entityType: "User",
       entityId: result.user?.id,
-      description: `Menambahkan pengguna baru: ${name} (${email}) dengan peran ${role || "User"}`,
+      description: `Menambahkan pengguna baru: ${name} (${username ? `NIM ${username}, ` : ""}${email}) dengan peran ${role || "User"}`,
     });
 
     return NextResponse.json({ success: true, user: result.user });

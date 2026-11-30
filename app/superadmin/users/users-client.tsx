@@ -32,6 +32,7 @@ export function SuperadminUsersClient({
   // Form states
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("password123");
   const [phone, setPhone] = useState("");
   const [tenantId, setTenantId] = useState(tenants[0]?.id || "");
@@ -45,7 +46,11 @@ export function SuperadminUsersClient({
     }
     if (search.trim()) {
       const q = search.toLowerCase();
-      return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.username ?? "").includes(q)
+      );
     }
     return true;
   });
@@ -63,6 +68,7 @@ export function SuperadminUsersClient({
         body: JSON.stringify({
           name,
           email,
+          username,
           password,
           phone,
           tenantId: isSuperadmin ? undefined : tenantId,
@@ -81,6 +87,7 @@ export function SuperadminUsersClient({
       setShowModal(false);
       setName("");
       setEmail("");
+      setUsername("");
       setPhone("");
       router.refresh();
     } catch (err: unknown) {
@@ -92,8 +99,8 @@ export function SuperadminUsersClient({
 
   return (
     <div className="space-y-6">
-      {/* Quota overview across the 3 websites */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {/* Quota overview per website */}
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
         {tenants.map((t) => {
           const count = tenantCounts[t.id] || 0;
           const isFull = count >= 30;
@@ -135,7 +142,7 @@ export function SuperadminUsersClient({
             <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-[#64748d]" />
             <Input
               type="text"
-              placeholder="Cari nama atau email..."
+              placeholder="Cari nama, email, atau NIM..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -203,6 +210,7 @@ export function SuperadminUsersClient({
                     </td>
                     <td className="py-3 px-4 text-[#0d253d]">
                       <div className="font-medium text-[11px]">{u.email}</div>
+                      {u.username && <div className="text-[10px] text-[#64748d]">NIM / Username: {u.username}</div>}
                       <div className="text-[10px] text-[#64748d]">{u.phone || "-"}</div>
                     </td>
                     <td className="py-3 px-4">
@@ -312,6 +320,15 @@ export function SuperadminUsersClient({
                   placeholder="nama@wisata.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#0d253d] font-medium mb-1">NIM / Username (opsional, untuk login)</label>
+                <Input
+                  placeholder="Misal: 2546001"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
 

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "tsx --env-file-if-exists=.env.local tests/system-test.ts",
     "db:seed:dummy": "tsx --env-file-if-exists=.env.local prisma/seed-dummy.ts",
+    "db:seed:production": "tsx prisma/seed-production.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

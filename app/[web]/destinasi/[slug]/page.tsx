@@ -9,7 +9,7 @@ import {
   ArrowLeft,
   CheckCircle2,
 } from "lucide-react";
-import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
 import { ContentAttributionBox } from "@/components/shared/uploader-avatar";
@@ -28,7 +28,7 @@ export default async function ScopedDestinationDetailPage({
   params: Promise<{ web: string; slug: string }>;
 }) {
   const { web, slug } = await params;
-  if (!["web-a", "web-b", "web-c"].includes(web)) {
+  if (!isWebSlug(web)) {
     notFound();
   }
 

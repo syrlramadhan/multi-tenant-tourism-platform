@@ -98,6 +98,7 @@ function pick<T extends object, K extends keyof T>(source: T, keys: readonly K[]
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 const emailEquals = (email: string) => ({ equals: escapeLike(email.trim()), mode: "insensitive" as const });
+const usernameKey = (username: string) => username.trim().toLowerCase();
 
 function textSearch<F extends string>(fields: readonly F[], search?: string) {
   if (!search) return undefined;
@@ -234,6 +235,7 @@ function toUser(row: UserRow): UserData {
     id: row.id,
     name: row.name,
     email: row.email,
+    username: row.username ?? undefined,
     avatarUrl: row.avatarUrl ?? "",
     phone: row.phone ?? "",
     isSuperadmin: row.isSuperadmin,
@@ -766,6 +768,25 @@ export const db = {
     return row ? { ...toUser(row), passwordHash: row.passwordHash } : null;
   },
 
+  /** Includes the password hash; only for authentication. */
+  async getUserByUsername(username: string): Promise<UserWithPassword | null> {
+    const row = await prisma.user.findUnique({
+      where: { username: usernameKey(username) },
+      include: userInclude,
+      omit: { passwordHash: false },
+    });
+    return row ? { ...toUser(row), passwordHash: row.passwordHash } : null;
+  },
+
+  async getPasswordHash(userId: string): Promise<string | null> {
+    const row = await prisma.user.findUnique({ where: { id: userId }, omit: { passwordHash: false } });
+    return row?.passwordHash ?? null;
+  },
+
+  async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash }, select: { id: true } });
+  },
+
   async countTenantUsers(tenantId: string): Promise<number> {
     return prisma.user.count({ where: { status: "ACTIVE", userTenants: { some: { tenantId } } } });
   },
@@ -782,6 +803,10 @@ export const db = {
     });
     if (emailTaken) {
       return { success: false, error: "Email sudah terdaftar dalam sistem." };
+    }
+    const username = data.username?.trim() ? usernameKey(data.username) : null;
+    if (username && (await prisma.user.findUnique({ where: { username }, select: { id: true } }))) {
+      return { success: false, error: "NIM / username sudah terdaftar dalam sistem." };
     }
 
     const roles = await prisma.role.findMany({
@@ -805,8 +830,9 @@ export const db = {
           data: {
             name: data.name,
             email: data.email.trim(),
+            username,
             passwordHash: data.passwordHash,
-            avatarUrl: data.avatarUrl,
+            avatarUrl: data.avatarUrl || null,
             phone: data.phone,
             isSuperadmin: data.isSuperadmin,
             status: data.status,
@@ -828,7 +854,7 @@ export const db = {
       return { success: true, user: toUser(result.row) };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return { success: false, error: "Email sudah terdaftar dalam sistem." };
+        return { success: false, error: "Email atau NIM / username sudah terdaftar dalam sistem." };
       }
       throw error;
     }

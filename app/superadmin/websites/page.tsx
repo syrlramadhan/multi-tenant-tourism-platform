@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
+import { getWebSlugFromTenantId } from "@/lib/tenant/resolver";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -24,7 +25,7 @@ export default async function SuperadminWebsitesPage() {
             </h1>
           </div>
           <p className="text-xs text-[#64748d]">
-            Konfigurasi domain, branding warna, kuota, dan status operasional ketiga website pariwisata.
+            Konfigurasi domain, branding warna, kuota, dan status operasional seluruh website pariwisata.
           </p>
         </div>
       </div>
@@ -104,7 +105,7 @@ export default async function SuperadminWebsitesPage() {
 
               <div className="pt-2 flex items-center gap-2">
                 <Link
-                  href={t.id === "tenant-b" ? "/web-b/dashboard" : t.id === "tenant-c" ? "/web-c/dashboard" : "/web-a/dashboard"}
+                  href={`/${getWebSlugFromTenantId(t.id)}/dashboard`}
                   className="flex-1 text-center py-2 px-3 rounded-full text-xs font-medium bg-[#1c1e54] hover:bg-[#12143b] text-white transition-colors"
                 >
                   Kelola CMS

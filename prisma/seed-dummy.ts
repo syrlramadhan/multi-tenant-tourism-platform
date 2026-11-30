@@ -1,4 +1,4 @@
-// Large, varied dummy dataset for manual/QA testing, layered on top of prisma/seed.ts.
+// Large, varied dummy dataset for manual/QA testing, layered on top of prisma/seed.ts (all five websites, one shared theme).
 // Deterministic (seeded PRNG + fixed reference date) with stable "dmy-" ids, so re-running skips existing rows.
 // Run: npm run db:seed:dummy            (insert)
 //      npm run db:seed:dummy -- --reset (first delete dummy rows and anything authored by dummy users)
@@ -75,325 +75,234 @@ const phone = () =>
   ).padStart(8, "0")}`;
 
 // -----------------------------------------------------------------------------
-// Images: only Unsplash photos already used by the app (next.config allows images.unsplash.com)
+// Images: verified Unsplash photos + CC0 / public-domain photos in public/images/seed (sources.json there)
 // -----------------------------------------------------------------------------
-const photo = (id: string, width = 800) => `https://images.unsplash.com/${id}?w=${width}&auto=format&fit=crop&q=80`;
+const unsplash = (id: string, width = 800) => `https://images.unsplash.com/${id}?w=${width}&auto=format&fit=crop&q=80`;
+const local = (name: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `/images/seed/${name}-${i + 1}.webp`);
 
-const PHOTOS = {
-  beach: ["photo-1507525428034-b723cf961d3e", "photo-1519046904884-53103b34b206", "photo-1473186578172-c141e6798cf4"],
-  underwater: ["photo-1544551763-46a013bb70d5", "photo-1682687220063-4742bd7fd538"],
-  mountain: ["photo-1464822759023-fed622ff2c3b", "photo-1501785888041-af3ef285b470"],
-  heritage: ["photo-1548013146-72479768bada", "photo-1596402184320-417e7178b2cd"],
-  resort: ["photo-1566073771259-6a8506099945"],
-  cabin: ["photo-1510312305653-8ed496efae75"],
-  seafood: ["photo-1559847844-5315695dadae"],
-  cafe: ["photo-1501339847302-ac426a4a7cbb"],
-  boat: ["photo-1544161515-4ab6ce6db874"],
-  jeep: ["photo-1533473359331-0135ef1b58bf"],
-  shirt: ["photo-1596755094514-f87e34085b2c"],
-  batik: ["photo-1607083206869-4c7672e72a8a"],
-  grocery: ["photo-1542838132-92c53300491e", "photo-1488459716781-31db52582fe9"],
-  people: [
-    "photo-1438761681033-6461ffad8d80",
+const IMAGES = {
+  beach: ["photo-1507525428034-b723cf961d3e", "photo-1519046904884-53103b34b206", "photo-1473186578172-c141e6798cf4"].map(
+    (id) => unsplash(id)
+  ),
+  island: local("pulau", 3),
+  reef: [unsplash("photo-1544551763-46a013bb70d5"), ...local("taman-laut", 3)],
+  waterfall: local("air-terjun", 3),
+  lake: local("danau", 2),
+  tea: local("kebun-teh", 2),
+  hill: local("bukit", 3),
+  pine: local("hutan-pinus", 3),
+  temple: [unsplash("photo-1596402184320-417e7178b2cd"), ...local("candi", 2)],
+  village: local("desa-wisata", 3),
+  hotel: local("hotel", 3),
+  resort: [unsplash("photo-1566073771259-6a8506099945"), ...local("resor", 2)],
+  villa: local("villa", 2),
+  homestay: local("homestay", 2),
+  glamping: [unsplash("photo-1510312305653-8ed496efae75"), ...local("glamping", 2)],
+  guestHouse: local("guest-house", 2),
+  seafood: [unsplash("photo-1559847844-5315695dadae"), ...local("seafood", 2)],
+  grilledFish: local("ikan-bakar", 3),
+  coffee: [unsplash("photo-1501339847302-ac426a4a7cbb"), ...local("kopi", 2)],
+  coconut: local("kelapa-muda", 1),
+  padang: local("padang", 2),
+  noodles: local("bakmi", 2),
+  riceMeal: local("nasi-campur", 2),
+  mpv: local("mpv", 2),
+  minibus: local("minibus", 2),
+  bus: local("bus", 2),
+  scooter: local("motor", 2),
+  jeep: [unsplash("photo-1533473359331-0135ef1b58bf"), ...local("jeep", 2)],
+  speedboat: local("speedboat", 2),
+  pinisi: local("pinisi", 1),
+  boat: local("perahu", 1),
+  batik: local("batik", 4),
+  weaving: local("tenun", 3),
+  tshirt: local("kaos", 3),
+  hat: local("topi", 2),
+  bag: local("tas", 2),
+  culture: local("budaya", 3),
+  grocery: [unsplash("photo-1542838132-92c53300491e"), unsplash("photo-1488459716781-31db52582fe9")],
+};
+
+// Faces must match the (gendered) first names.
+const PORTRAITS = {
+  female: [
+    ...["photo-1438761681033-6461ffad8d80", "photo-1494790108377-be9c29b29330", "photo-1534528741775-53994a69daeb"].map(
+      (id) => unsplash(id, 400)
+    ),
+    ...local("wanita", 3),
+  ],
+  male: [
     "photo-1472099645785-5658abf4ff4e",
-    "photo-1494790108377-be9c29b29330",
     "photo-1500648767791-00dcc994a43e",
     "photo-1506794778202-cad84cf45f1d",
     "photo-1507003211169-0a1dd7228f2d",
     "photo-1519085360753-af0119f7cbe7",
-    "photo-1534528741775-53994a69daeb",
     "photo-1535713875002-d1d0cf377fde",
-  ],
+  ].map((id) => unsplash(id, 400)),
 };
 
+// Image choices use their own stream, so changing the pools does not reshuffle the rest of the data.
+const imageRandom = createRandom(20261129);
+const pickImage = (pool: readonly string[]) => pool[Math.floor(imageRandom() * pool.length)];
+function pickImages(pool: readonly string[], max = 3): string[] {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(imageRandom() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, 1 + Math.floor(imageRandom() * Math.min(max, copy.length)));
+}
+
 // -----------------------------------------------------------------------------
-// Tenant themes
+// Websites: all five share one template/theme; only these profile values differ
 // -----------------------------------------------------------------------------
-interface Theme {
+interface SiteProfile {
   tenantId: string;
   code: string;
   emailDomain: string;
   social: string;
   extraUsers: { total: number; inactive: number; suspended: number };
-  province: string;
-  cities: string[];
-  streets: string[];
-  coords: [number, number];
-  destination: {
-    prefixes: string[];
-    names: string[];
-    categories: string[];
-    facilities: string[];
-    blurbs: string[];
-    details: string[];
-    photos: string[];
-  };
-  accommodation: { kinds: [string, string][]; names: string[]; facilities: string[]; photos: string[] };
-  culinary: { kinds: [string, string][]; names: string[]; menu: string[]; photos: string[] };
-  vehicle: { kinds: [string, string, number, number, number][]; operators: string[]; photos: string[] };
-  fashion: {
-    products: [string, string, number, number][];
-    motifs: string[];
-    sellers: string[];
-    qualities: string[];
-    photos: string[];
-  };
-  guide: { expertise: string[]; localLanguage: string };
-  grocery: { products: string[] };
-  documentation: { events: string[]; subjects: string[]; photos: string[] };
 }
 
-const THEMES: Theme[] = [
-  {
-    tenantId: "tenant-a",
-    code: "a",
-    emailDomain: "wisata-a.com",
-    social: "wisatabahari.official",
-    extraUsers: { total: 25, inactive: 2, suspended: 1 },
-    province: "Kepulauan Nusantara",
-    cities: ["Pesisir Barat", "Kepulauan Bahari", "Teluk Mutiara", "Tanjung Harapan", "Labuhan Indah", "Pulau Karang Sari"],
-    streets: ["Jl. Pantai Indah", "Jl. Dermaga Baru", "Jl. Nelayan", "Jl. Raya Pesisir", "Jl. Bakau Hijau", "Jl. Camar Laut"],
-    coords: [-8.45, 115.12],
-    destination: {
-      prefixes: ["Pantai", "Pulau", "Teluk", "Taman Laut", "Gili", "Tanjung", "Laguna", "Goa Laut", "Hutan Mangrove", "Bukit Karang"],
-      names: ["Pasir Putih", "Batu Hiu", "Karang Indah", "Mutiara", "Bintang Laut", "Lumba-Lumba", "Senja Merah", "Camar", "Nyiur Melambai", "Biru Toska"],
-      categories: ["Pantai & Pesisir", "Wisata Bahari & Diving", "Pulau Eksotis", "Wisata Mangrove", "Spot Snorkeling"],
-      facilities: ["Area Parkir", "Gazebo", "Toilet & Bilas Air Tawar", "Penyewaan Alat Snorkeling", "Warung Kelapa Muda", "Penjaga Pantai", "Mushola", "Spot Foto", "Dermaga Perahu", "Penyewaan Kano"],
-      blurbs: [
-        "Garis pantai landai berpasir lembut dengan air jernih yang aman untuk berenang keluarga.",
-        "Taman karang dangkal dengan ikan badut dan penyu hijau, cocok untuk snorkeling pemula.",
-        "Panorama matahari terbenam dari tebing kapur dengan angin laut yang sejuk.",
-        "Laguna tenang berair toska yang dikelilingi hutan bakau dan pasir putih.",
-        "Spot menyelam favorit dengan dinding karang dan jarak pandang hingga 20 meter.",
-        "Kampung nelayan dengan suasana dermaga tradisional dan kuliner ikan segar.",
-      ],
-      details: [
-        "Pengunjung dapat menyewa perahu nelayan untuk berkeliling ke pulau-pulau kecil di sekitarnya.",
-        "Waktu terbaik berkunjung adalah pagi hari saat laut tenang dan air sedang surut.",
-        "Kawasan ini dikelola kelompok sadar wisata setempat yang menjaga kebersihan pantai.",
-        "Tersedia pemandu lokal yang menjelaskan ekosistem terumbu karang dan konservasi penyu.",
-      ],
-      photos: [...PHOTOS.beach, ...PHOTOS.underwater],
-    },
-    accommodation: {
-      kinds: [["Resort", "Resor Tepi Pantai"], ["Villa", "Villa Privat"], ["Cottage", "Cottage Pantai"], ["Homestay", "Homestay Nelayan"], ["Hotel", "Hotel Bintang 3"], ["Bungalow", "Bungalow Kayu"]],
-      names: ["Samudra", "Pasir Emas", "Ombak Biru", "Karang Sari", "Nyiur Indah", "Mutiara Laut", "Teluk Damai", "Bintang Samudra", "Angin Laut", "Pelangi Pantai"],
-      facilities: ["Kolam Renang", "Akses Pantai Pribadi", "Sarapan", "Wi-Fi", "AC", "Parkir", "Restoran", "Spa", "Antar Jemput Dermaga", "Sewa Alat Snorkeling"],
-      photos: [...PHOTOS.resort, ...PHOTOS.beach],
-    },
-    culinary: {
-      kinds: [["Resto Seafood", "Restoran Boga Bahari / Seafood"], ["Warung Ikan Bakar", "Warung Makan Tradisional"], ["Kedai Kelapa Muda", "Kedai Minuman Segar"], ["Kafe Pantai", "Kafe & Resto Tepi Pantai"], ["Rumah Makan", "Rumah Makan Keluarga"]],
-      names: ["Bu Ijah", "Pak Darto", "Nelayan Jaya", "Dermaga", "Ombak", "Senja", "Karang", "Bahari Rasa", "Lumba-Lumba", "Teluk Indah", "Pesisir"],
-      menu: ["Ikan Bakar Rica", "Cumi Goreng Tepung", "Udang Saus Padang", "Kepiting Lada Hitam", "Sup Ikan Kuah Kuning", "Kelapa Muda Utuh", "Es Kelapa Jeruk", "Plecing Kangkung", "Sate Lilit Ikan", "Nasi Jinggo"],
-      photos: PHOTOS.seafood,
-    },
-    vehicle: {
-      kinds: [
-        ["Speedboat", "Speedboat Laut", 12, 1_200_000, 2_500_000],
-        ["Kapal Pinisi", "Kapal Pinisi", 20, 3_500_000, 8_000_000],
-        ["Perahu Nelayan", "Perahu Motor Tradisional", 6, 300_000, 650_000],
-        ["Jetski", "Jetski", 2, 450_000, 900_000],
-        ["Mobil MPV", "Mobil MPV + Sopir", 7, 550_000, 850_000],
-        ["Motor Matic", "Sepeda Motor", 2, 75_000, 120_000],
-      ],
-      operators: ["Bahari Trans", "Samudra Rent", "Dermaga Jaya", "Ombak Wisata", "Nelayan Mandiri", "Pesisir Travel", "Karang Tour", "Teluk Transport", "Lautan Biru", "Camar Rent"],
-      photos: PHOTOS.boat,
-    },
-    fashion: {
-      products: [
-        ["Kemeja Pantai", "Pakaian Pantai", 95_000, 185_000],
-        ["Sarung Pantai", "Kain & Sarung", 65_000, 150_000],
-        ["Topi Pandan", "Aksesori", 35_000, 85_000],
-        ["Kaos Sablon", "Kaos Oleh-Oleh", 60_000, 120_000],
-        ["Tas Anyaman", "Tas & Dompet", 85_000, 250_000],
-        ["Gelang Kerang", "Perhiasan Etnik", 25_000, 75_000],
-      ],
-      motifs: ["Kelapa", "Ombak", "Penyu", "Karang", "Ikan Badut", "Perahu", "Camar", "Mutiara", "Senja", "Lumba-Lumba"],
-      sellers: ["Butik Bahari Kreasi", "Toko Oleh-Oleh Pesisir", "Kriya Nelayan", "Galeri Pantai", "Sanggar Anyam Laut"],
-      qualities: ["berbahan adem dan cepat kering", "dijahit rapi oleh pengrajin lokal", "cocok untuk oleh-oleh khas pesisir", "tersedia dalam berbagai ukuran"],
-      photos: PHOTOS.shirt,
-    },
-    guide: {
-      expertise: ["Scuba Diving & Snorkeling", "Fotografi Bawah Laut", "Island Hopping", "Memancing Laut Dalam", "Konservasi Penyu", "Kayak & Paddle Board"],
-      localLanguage: "Bahasa Bali",
-    },
-    grocery: {
-      products: ["Beras", "Minyak Goreng", "Air Mineral Galon", "Es Balok", "Ikan Asin", "Gula Pasir", "Telur", "Bumbu Dapur", "Gas LPG 3 kg", "Mi Instan"],
-    },
-    documentation: {
-      events: ["Festival", "Lomba", "Parade", "Pesta", "Karnaval"],
-      subjects: ["Bahari", "Perahu Hias", "Layang-Layang Pantai", "Nelayan", "Pantai Pasir Putih"],
-      photos: [...PHOTOS.underwater, ...PHOTOS.beach],
-    },
-  },
-  {
-    tenantId: "tenant-b",
-    code: "b",
-    emailDomain: "wisata-b.com",
-    social: "ekowisata.highland",
-    extraUsers: { total: 15, inactive: 1, suspended: 0 },
-    province: "Jawa Pegunungan",
-    cities: ["Puncak Halimun", "Lembah Cibodas", "Dataran Kencana", "Ranu Sejuk", "Bukit Embun", "Sindang Sari"],
-    streets: ["Jl. Raya Puncak", "Jl. Kebun Teh", "Jl. Lereng Hijau", "Jl. Pinus Asri", "Jl. Curug Indah", "Jl. Desa Wisata"],
-    coords: [-6.75, 106.95],
-    destination: {
-      prefixes: ["Air Terjun", "Danau", "Bukit", "Kebun Teh", "Curug", "Kawah", "Hutan Pinus", "Telaga", "Puncak", "Desa Wisata"],
-      names: ["Halimun", "Cibodas", "Embun Pagi", "Kabut Biru", "Pelangi", "Lembah Hijau", "Kencana", "Sindang Sari", "Watu Gede", "Cemara Sewu"],
-      categories: ["Pegunungan & Agrowisata", "Air Terjun & Sungai", "Hutan & Konservasi", "Danau & Telaga", "Desa Wisata"],
-      facilities: ["Jalur Trekking", "Area Camping", "Parkir Bus", "Toilet", "Mushola", "Warung Kopi", "Gardu Pandang", "Penyewaan Jaket", "Pemandu Lokal", "Jembatan Kayu"],
-      blurbs: [
-        "Hamparan kebun teh hijau di ketinggian 1.500 mdpl dengan udara sejuk sepanjang hari.",
-        "Air terjun bertingkat di tengah hutan tropis yang dicapai lewat jalur trekking ringan.",
-        "Danau vulkanik berkabut tipis dengan dermaga kayu dan perahu dayung untuk disewa.",
-        "Hutan pinus rindang yang cocok untuk berkemah, piknik keluarga, dan sesi foto.",
-        "Puncak bukit dengan panorama matahari terbit di atas lautan awan.",
-        "Desa agrowisata tempat pengunjung bisa memetik stroberi dan sayur organik langsung dari kebun.",
-      ],
-      details: [
-        "Suhu udara berkisar 15–20°C, jadi disarankan membawa jaket dan alas kaki yang nyaman.",
-        "Jalan menuju lokasi sudah beraspal dan dapat dilalui kendaraan roda empat hingga area parkir.",
-        "Pengelola menyediakan paket tur edukasi lingkungan untuk rombongan sekolah.",
-        "Datanglah sebelum pukul 07.00 untuk menikmati kabut pagi yang paling tebal.",
-      ],
-      photos: PHOTOS.mountain,
-    },
-    accommodation: {
-      kinds: [["Glamping", "Glamping"], ["Kabin", "Kabin Kayu"], ["Villa", "Villa Pegunungan"], ["Homestay", "Homestay Petani"], ["Lodge", "Eco Lodge"], ["Camping Ground", "Area Berkemah"]],
-      names: ["Halimun", "Pinus Asri", "Kabut Pagi", "Lembah Hijau", "Embun Sejuk", "Teh Wangi", "Cemara", "Puncak Indah", "Ranu", "Kencana"],
-      facilities: ["Api Unggun", "Air Panas", "Sarapan Organik", "Balkon Pemandangan", "Wi-Fi", "Parkir", "Area BBQ", "Penghangat Ruangan", "Jalur Trekking", "Dapur Bersama"],
-      photos: [...PHOTOS.cabin, ...PHOTOS.mountain],
-    },
-    culinary: {
-      kinds: [["Kedai Kopi", "Kafe Kopi Tradisional"], ["Warung Sunda", "Warung Makan Sunda"], ["Saung", "Resto Saung Lesehan"], ["Kafe Kebun", "Kafe Kebun & Camilan"], ["Rumah Makan", "Rumah Makan Keluarga"]],
-      names: ["Lereng", "Halimun", "Kabut", "Teh Wangi", "Mang Ujang", "Ceu Popon", "Pinus", "Embun", "Sukasari", "Puncak", "Kencana"],
-      menu: ["Kopi Arabika Manual Brew", "Kopi Tubruk Jahe", "Nasi Liwet", "Ayam Bakar Madu", "Sayur Asem", "Jagung Bakar Keju", "Pisang Goreng Wijen", "Bandrek Susu", "Gurame Terbang", "Karedok"],
-      photos: PHOTOS.cafe,
-    },
-    vehicle: {
-      kinds: [
-        ["Jeep 4x4", "Jeep 4x4 Offroad", 5, 650_000, 1_200_000],
-        ["Motor Trail", "Motor Trail", 1, 250_000, 450_000],
-        ["Mobil Elf", "Minibus Elf", 15, 900_000, 1_400_000],
-        ["Sepeda Gunung", "Sepeda Gunung", 1, 75_000, 150_000],
-        ["Mobil SUV", "Mobil SUV + Sopir", 7, 700_000, 1_100_000],
-        ["ATV", "ATV Adventure", 2, 150_000, 300_000],
-      ],
-      operators: ["Lereng Adventure", "Halimun Offroad", "Puncak Trans", "Kabut Rental", "Pinus Tour", "Embun Travel", "Highland Jeep", "Kencana Rent", "Sukasari Trans", "Cemara Wisata"],
-      photos: PHOTOS.jeep,
-    },
-    fashion: {
-      products: [
-        ["Jaket Rajut", "Pakaian Hangat", 150_000, 350_000],
-        ["Syal Tenun", "Aksesori", 75_000, 180_000],
-        ["Kaos", "Kaos Oleh-Oleh", 60_000, 120_000],
-        ["Topi Kupluk", "Aksesori", 40_000, 90_000],
-        ["Sweater", "Pakaian Hangat", 175_000, 325_000],
-        ["Tote Bag", "Tas & Dompet", 55_000, 110_000],
-      ],
-      motifs: ["Daun Teh", "Pinus", "Kabut", "Edelweis", "Stroberi", "Gunung", "Biji Kopi", "Curug", "Rusa", "Pakis"],
-      sellers: ["Rajut Lereng", "Galeri Highland", "Toko Halimun", "Kriya Pinus", "Sanggar Tenun Puncak"],
-      qualities: ["hangat dipakai di udara pegunungan", "dirajut tangan oleh ibu-ibu desa", "berbahan katun tebal yang nyaman", "cocok untuk oleh-oleh khas dataran tinggi"],
-      photos: [...PHOTOS.shirt, ...PHOTOS.batik],
-    },
-    guide: {
-      expertise: ["Trekking & Pendakian", "Birdwatching", "Agrowisata Kopi & Teh", "Fotografi Lanskap", "Camping & Survival", "Edukasi Hutan"],
-      localLanguage: "Bahasa Sunda",
-    },
-    grocery: {
-      products: ["Sayur Organik", "Beras Merah", "Madu Hutan", "Telur Ayam Kampung", "Teh Curah", "Kopi Bubuk", "Gula Aren", "Kentang", "Gas LPG 3 kg", "Susu Sapi Segar"],
-    },
-    documentation: {
-      events: ["Festival", "Lomba", "Pameran", "Pekan", "Jambore"],
-      subjects: ["Panen Teh", "Kopi Lereng", "Lari Lintas Alam", "Agrowisata", "Pecinta Alam"],
-      photos: PHOTOS.mountain,
-    },
-  },
-  {
-    tenantId: "tenant-c",
-    code: "c",
-    emailDomain: "wisata-c.com",
-    social: "cagarbudayanusantara",
-    extraUsers: { total: 10, inactive: 0, suspended: 1 },
-    province: "Daerah Tradisi",
-    cities: ["Kota Pusaka", "Kotagede", "Prambanan", "Imogiri", "Kalasan", "Sentra Kerajinan"],
-    streets: ["Jl. Keraton", "Jl. Pasar Lama", "Jl. Candi Raya", "Jl. Pendopo Agung", "Jl. Kampung Batik", "Jl. Alun-Alun Selatan"],
-    coords: [-7.75, 110.49],
-    destination: {
-      prefixes: ["Candi", "Keraton", "Museum", "Situs", "Benteng", "Kampung Batik", "Pura", "Pendopo", "Taman Sari", "Makam Raja"],
-      names: ["Mataram", "Pusaka Agung", "Kencana Wungu", "Sekar Kedhaton", "Wijayakusuma", "Kotagede", "Ratu Kalinyamat", "Sendang Sari", "Banyu Biru", "Sapta Arga"],
-      categories: ["Cagar Budaya & Sejarah", "Museum & Galeri", "Wisata Religi", "Kampung Budaya", "Arsitektur Kuno"],
-      facilities: ["Pemandu Sejarah", "Museum Mini", "Toko Cenderamata", "Akses Kursi Roda", "Parkir", "Toilet", "Mushola", "Penyewaan Kain Jarik", "Panggung Pertunjukan", "Audio Guide"],
-      blurbs: [
-        "Kompleks bangunan bersejarah dengan relief kisah klasik yang masih terawat baik.",
-        "Museum yang menyimpan koleksi pusaka, naskah kuno, dan busana adat keraton.",
-        "Kampung pengrajin tempat pengunjung bisa belajar membatik dan menempa perak.",
-        "Situs purbakala abad ke-9 dengan latar perbukitan dan sawah yang asri.",
-        "Pendopo tradisional yang rutin menggelar pertunjukan gamelan dan tari klasik.",
-        "Taman air peninggalan kerajaan dengan kolam pemandian dan lorong bawah tanah.",
-      ],
-      details: [
-        "Pengunjung diwajibkan berpakaian sopan dan menjaga ketenangan di area utama.",
-        "Pemandu berlisensi tersedia dalam Bahasa Indonesia, Inggris, dan Belanda.",
-        "Setiap malam purnama diadakan pertunjukan sendratari di pelataran terbuka.",
-        "Tiket terusan berlaku untuk museum dan kompleks utama dalam satu hari.",
-      ],
-      photos: PHOTOS.heritage,
-    },
-    accommodation: {
-      kinds: [["Hotel", "Hotel Heritage"], ["Guest House", "Guest House"], ["Homestay", "Homestay Joglo"], ["Boutique Hotel", "Boutique Hotel"], ["Losmen", "Losmen Tradisional"], ["Villa", "Villa Limasan"]],
-      names: ["Ndalem Pusaka", "Omah Kencana", "Griya Sekar", "Joglo Mataram", "Sasana Asri", "Pendopo Agung", "Kampoeng Lawas", "Wisma Kraton", "Dalem Sari", "Puri Wijaya"],
-      facilities: ["Sarapan Tradisional", "Wi-Fi", "AC", "Parkir", "Kolam Renang", "Penyewaan Sepeda", "Kelas Membatik", "Pertunjukan Gamelan", "Antar Jemput Stasiun", "Taman"],
-      photos: [...PHOTOS.resort, ...PHOTOS.heritage],
-    },
-    culinary: {
-      kinds: [["Gudeg", "Rumah Makan Gudeg"], ["Angkringan", "Angkringan Tradisional"], ["Resto Jawa", "Restoran Masakan Jawa"], ["Kedai Wedang", "Kedai Wedang & Jajanan Pasar"], ["Warung Bakmi", "Warung Bakmi Jawa"]],
-      names: ["Yu Djum", "Mbok Sari", "Pakde Harjo", "Ndalem", "Kotagede", "Pusaka", "Mataram", "Kencana", "Sekar Arum", "Simbah", "Dalem"],
-      menu: ["Gudeg Krecek", "Nasi Kucing", "Sate Klathak", "Bakmi Godhog", "Wedang Uwuh", "Wedang Ronde", "Mangut Lele", "Brongkos", "Kipo", "Bakpia Hangat"],
-      photos: [...PHOTOS.cafe, ...PHOTOS.seafood],
-    },
-    vehicle: {
-      kinds: [
-        ["Andong", "Andong Wisata", 4, 100_000, 250_000],
-        ["Becak Wisata", "Becak Wisata", 2, 50_000, 120_000],
-        ["Mobil Sedan", "Mobil Sedan + Sopir", 4, 450_000, 700_000],
-        ["Bus Pariwisata", "Bus Pariwisata", 35, 2_500_000, 4_500_000],
-        ["Sepeda Onthel", "Sepeda Onthel", 1, 35_000, 75_000],
-        ["Mobil MPV", "Mobil MPV + Sopir", 7, 550_000, 850_000],
-      ],
-      operators: ["Kraton Trans", "Mataram Tour", "Pusaka Rent", "Kotagede Wisata", "Ndalem Travel", "Sekar Transport", "Prambanan Trip", "Joglo Rent", "Alun-Alun Trans", "Sapta Wisata"],
-      photos: PHOTOS.jeep,
-    },
-    fashion: {
-      products: [
-        ["Kain Batik Tulis", "Batik & Tenun Tradisional", 350_000, 1_500_000],
-        ["Kain Batik Cap", "Batik & Tenun Tradisional", 150_000, 450_000],
-        ["Kemeja Batik", "Busana Batik", 175_000, 450_000],
-        ["Blangkon", "Aksesori Adat", 75_000, 200_000],
-        ["Selendang Tenun", "Batik & Tenun Tradisional", 125_000, 350_000],
-        ["Kemeja Lurik", "Busana Tradisional", 150_000, 300_000],
-      ],
-      motifs: ["Parang", "Kawung", "Truntum", "Sidomukti", "Sekar Jagad", "Ceplok", "Semen Rama", "Sido Luhur", "Grompol", "Wahyu Tumurun"],
-      sellers: ["Sanggar Batik Pusaka", "Galeri Kraton", "Batik Ndalem", "Tenun Sekar", "Kriya Kotagede"],
-      qualities: ["dibuat dengan canting oleh pembatik senior", "menggunakan pewarna alam", "berbahan katun primissima", "dilengkapi sertifikat keaslian"],
-      photos: PHOTOS.batik,
-    },
-    guide: {
-      expertise: ["Sejarah Mataram Kuno", "Arsitektur Candi", "Batik & Kerajinan", "Kuliner Tradisional", "Tari & Gamelan", "Wisata Religi"],
-      localLanguage: "Bahasa Jawa",
-    },
-    grocery: {
-      products: ["Beras", "Gula Jawa", "Tempe", "Tahu", "Minyak Goreng", "Bumbu Gudeg", "Telur", "Kerupuk", "Gas LPG 3 kg", "Teh Tubruk"],
-    },
-    documentation: {
-      events: ["Festival", "Pentas", "Kirab", "Pameran", "Pekan"],
-      subjects: ["Budaya Mataram", "Sendratari Ramayana", "Pusaka Keraton", "Batik Nusantara", "Gamelan Klasik"],
-      photos: PHOTOS.heritage,
-    },
-  },
+const SITES: SiteProfile[] = [
+  { tenantId: "tenant-a", code: "a", emailDomain: "wisata-a.com", social: "nusavista.id", extraUsers: { total: 25, inactive: 2, suspended: 1 } },
+  { tenantId: "tenant-b", code: "b", emailDomain: "wisata-b.com", social: "3bspace.id", extraUsers: { total: 15, inactive: 1, suspended: 0 } },
+  { tenantId: "tenant-c", code: "c", emailDomain: "wisata-c.com", social: "cexplorers.id", extraUsers: { total: 10, inactive: 0, suspended: 1 } },
+  { tenantId: "tenant-d", code: "d", emailDomain: "wisata-d.com", social: "upwithurdream.id", extraUsers: { total: 12, inactive: 1, suspended: 0 } },
+  { tenantId: "tenant-e", code: "e", emailDomain: "wisata-e.com", social: "navigaratours.id", extraUsers: { total: 8, inactive: 0, suspended: 1 } },
 ];
+
+// Each kind carries its own category/blurbs/menu/images, so text and photos always match the item.
+const THEME = {
+  province: "Nusantara Raya",
+  cities: ["Pesisir Barat", "Lembah Hijau", "Kota Pusaka", "Tanjung Harapan", "Puncak Halimun", "Sentra Kerajinan"],
+  streets: ["Jl. Pariwisata", "Jl. Pantai Indah", "Jl. Raya Puncak", "Jl. Keraton", "Jl. Pasar Lama", "Jl. Merdeka"],
+  coords: [-7.8, 110.4] as [number, number],
+  destination: {
+    kinds: [
+      { prefix: "Pantai", category: "Pantai & Pesisir", images: IMAGES.beach, blurbs: [
+        "Garis pantai landai berpasir putih dengan air jernih yang aman untuk berenang keluarga.",
+        "Panorama matahari terbenam dari tepi pantai dengan deretan pohon kelapa yang teduh.",
+      ] },
+      { prefix: "Pulau", category: "Pulau Eksotis", images: IMAGES.island, blurbs: [
+        "Pulau kecil berpasir putih yang dapat dicapai dengan perahu sekitar 30 menit dari dermaga.",
+        "Pulau tropis berair laut toska yang tenang, cocok untuk berenang dan bersantai.",
+      ] },
+      { prefix: "Taman Laut", category: "Wisata Bahari & Snorkeling", images: IMAGES.reef, blurbs: [
+        "Taman karang dangkal dengan ikan warna-warni dan penyu hijau, cocok untuk snorkeling pemula.",
+        "Spot menyelam favorit dengan dinding karang dan jarak pandang hingga 20 meter.",
+      ] },
+      { prefix: "Air Terjun", category: "Air Terjun & Sungai", images: IMAGES.waterfall, blurbs: [
+        "Air terjun bertingkat di tengah hutan tropis yang dicapai lewat jalur trekking ringan.",
+        "Kolam alami berair jernih dan sejuk di kaki air terjun setinggi puluhan meter.",
+      ] },
+      { prefix: "Danau", category: "Danau & Telaga", images: IMAGES.lake, blurbs: [
+        "Danau vulkanik berkabut tipis dengan dermaga kayu dan perahu dayung untuk disewa.",
+        "Telaga tenang dikelilingi perbukitan hijau, indah saat matahari terbit dan terbenam.",
+      ] },
+      { prefix: "Kebun Teh", category: "Agrowisata", images: IMAGES.tea, blurbs: [
+        "Hamparan kebun teh hijau di ketinggian 1.500 mdpl dengan udara sejuk sepanjang hari.",
+        "Jalur tea walk di antara perdu teh dengan kesempatan memetik pucuk teh bersama petani.",
+      ] },
+      { prefix: "Bukit", category: "Pegunungan & Panorama", images: IMAGES.hill, blurbs: [
+        "Puncak bukit dengan panorama matahari terbit di atas lautan awan.",
+        "Gardu pandang di ketinggian dengan pemandangan lembah dan gunung di kejauhan.",
+      ] },
+      { prefix: "Hutan Pinus", category: "Hutan & Konservasi", images: IMAGES.pine, blurbs: [
+        "Hutan pinus rindang yang cocok untuk berkemah, piknik keluarga, dan sesi foto.",
+        "Jalur jalan kaki di bawah tegakan pinus yang sejuk dengan aliran sungai kecil.",
+      ] },
+      { prefix: "Candi", category: "Cagar Budaya & Sejarah", images: IMAGES.temple, blurbs: [
+        "Kompleks candi abad ke-9 dengan relief kisah klasik yang masih terawat baik.",
+        "Situs purbakala megah berlatar perbukitan dan sawah yang asri.",
+      ] },
+      { prefix: "Desa Wisata", category: "Desa Wisata", images: IMAGES.village, blurbs: [
+        "Desa wisata dengan sawah berundak, rumah tradisional, dan keramahan warga setempat.",
+        "Desa agrowisata tempat pengunjung belajar bertani, membatik, dan memasak masakan lokal.",
+      ] },
+    ],
+    names: ["Kencana", "Sekar Arum", "Mutiara", "Pelangi", "Banyu Biru", "Lembayung", "Arum Sari", "Giri Asih", "Watu Gede", "Cemara Sewu"],
+    facilities: ["Area Parkir", "Toilet", "Mushola", "Warung Makan", "Spot Foto", "Gazebo", "Pemandu Lokal", "Toko Cenderamata", "Penyewaan Perlengkapan", "Akses Kursi Roda"],
+    details: [
+      "Waktu terbaik berkunjung adalah pagi hari sebelum kawasan ramai pengunjung.",
+      "Kawasan ini dikelola kelompok sadar wisata setempat yang menjaga kebersihan lingkungan.",
+      "Tersedia pemandu lokal yang siap menjelaskan sejarah dan keunikan kawasan.",
+      "Akses jalan sudah beraspal dan dapat dilalui kendaraan roda empat hingga area parkir.",
+    ],
+  },
+  accommodation: {
+    kinds: [
+      { kind: "Hotel", label: "Hotel Bintang 3", images: IMAGES.hotel },
+      { kind: "Resort", label: "Resor", images: IMAGES.resort },
+      { kind: "Villa", label: "Villa Privat", images: IMAGES.villa },
+      { kind: "Homestay", label: "Homestay", images: IMAGES.homestay },
+      { kind: "Glamping", label: "Glamping", images: IMAGES.glamping },
+      { kind: "Guest House", label: "Guest House", images: IMAGES.guestHouse },
+    ],
+    names: ["Kencana", "Sekar Arum", "Puri Indah", "Griya Asri", "Nirwana", "Bintang", "Arum Sari", "Cemara", "Lembah Hijau", "Samudra"],
+    facilities: ["Wi-Fi", "AC", "Sarapan", "Parkir", "Kolam Renang", "Restoran", "Antar Jemput", "Laundry", "Taman", "Resepsionis 24 Jam"],
+  },
+  culinary: {
+    kinds: [
+      { kind: "Resto Seafood", label: "Restoran Seafood", images: IMAGES.seafood, menu: ["Udang Saus Padang", "Kepiting Lada Hitam", "Cumi Goreng Tepung", "Kerang Hijau Saus Tiram", "Sup Ikan Kuah Kuning", "Ikan Bakar Rica"] },
+      { kind: "Warung Ikan Bakar", label: "Warung Ikan Bakar", images: IMAGES.grilledFish, menu: ["Ikan Bakar Jimbaran", "Gurame Bakar Madu", "Nila Bakar Sambal Dabu-Dabu", "Kakap Bakar Kecap", "Plecing Kangkung", "Sambal Matah"] },
+      { kind: "Kedai Kopi", label: "Kafe Kopi", images: IMAGES.coffee, menu: ["Kopi Arabika Manual Brew", "Kopi Tubruk", "Es Kopi Susu Gula Aren", "Cappuccino", "Pisang Goreng", "Roti Bakar Srikaya"] },
+      { kind: "Kedai Kelapa Muda", label: "Kedai Minuman Segar", images: IMAGES.coconut, menu: ["Kelapa Muda Utuh", "Es Kelapa Jeruk", "Es Kelapa Gula Aren", "Es Campur", "Rujak Buah", "Pisang Goreng"] },
+      { kind: "Rumah Makan Padang", label: "Rumah Makan Padang", images: IMAGES.padang, menu: ["Rendang Daging", "Ayam Pop", "Gulai Tunjang", "Dendeng Balado", "Gulai Nangka", "Sambal Ijo"] },
+      { kind: "Warung Bakmi", label: "Warung Bakmi Jawa", images: IMAGES.noodles, menu: ["Bakmi Godhog", "Bakmi Goreng Jawa", "Nasi Goreng Magelangan", "Mi Ayam", "Capcay Kuah", "Wedang Jahe"] },
+      { kind: "Warung Nasi Campur", label: "Warung Makan Tradisional", images: IMAGES.riceMeal, menu: ["Nasi Campur", "Nasi Rames", "Ayam Betutu", "Sate Lilit", "Sayur Urap", "Tempe Orek"] },
+    ],
+    names: ["Bu Ijah", "Pak Darto", "Mbok Sari", "Mang Ujang", "Pakde Harjo", "Simbah", "Sekar Arum", "Kencana", "Lereng", "Pesisir", "Nusantara"],
+  },
+  vehicle: {
+    kinds: [
+      { kind: "Mobil MPV", label: "Mobil MPV + Sopir", capacity: 7, minPrice: 550_000, maxPrice: 850_000, images: IMAGES.mpv },
+      { kind: "Minibus", label: "Minibus 15 Kursi + Sopir", capacity: 15, minPrice: 1_100_000, maxPrice: 1_600_000, images: IMAGES.minibus },
+      { kind: "Bus Pariwisata", label: "Bus Pariwisata", capacity: 35, minPrice: 2_500_000, maxPrice: 4_500_000, images: IMAGES.bus },
+      { kind: "Motor Matic", label: "Sepeda Motor Matic", capacity: 2, minPrice: 75_000, maxPrice: 120_000, images: IMAGES.scooter },
+      { kind: "Jeep 4x4", label: "Jeep 4x4 Offroad", capacity: 5, minPrice: 650_000, maxPrice: 1_200_000, images: IMAGES.jeep },
+      { kind: "Speedboat", label: "Speedboat", capacity: 12, minPrice: 1_200_000, maxPrice: 2_500_000, images: IMAGES.speedboat },
+      { kind: "Kapal Pinisi", label: "Kapal Pinisi", capacity: 20, minPrice: 3_500_000, maxPrice: 8_000_000, images: IMAGES.pinisi },
+    ],
+    operators: ["Nusantara Trans", "Kencana Rent", "Sekar Travel", "Bahari Trans", "Lereng Adventure", "Pusaka Tour", "Samudra Rent", "Arum Wisata", "Mandiri Trans", "Cemara Travel"],
+  },
+  fashion: {
+    products: [
+      { product: "Kain Batik", category: "Batik & Tenun", minPrice: 150_000, maxPrice: 1_200_000, images: IMAGES.batik },
+      { product: "Selendang Tenun", category: "Batik & Tenun", minPrice: 125_000, maxPrice: 350_000, images: IMAGES.weaving },
+      { product: "Kaos", category: "Kaos Oleh-Oleh", minPrice: 60_000, maxPrice: 120_000, images: IMAGES.tshirt },
+      { product: "Topi Anyaman", category: "Aksesori", minPrice: 35_000, maxPrice: 85_000, images: IMAGES.hat },
+      { product: "Tas Anyaman", category: "Tas & Dompet", minPrice: 85_000, maxPrice: 250_000, images: IMAGES.bag },
+    ],
+    motifs: ["Parang", "Kawung", "Mega Mendung", "Truntum", "Sekar Jagad", "Ombak", "Daun Kelapa", "Penyu", "Bunga Kamboja", "Gunungan"],
+    sellers: ["Galeri Nusantara", "Sanggar Batik Pusaka", "Toko Oleh-Oleh Kencana", "Kriya Sekar Arum", "Butik Pesisir", "Tenun Lestari"],
+    qualities: ["dibuat oleh pengrajin lokal", "berbahan nyaman dan tahan lama", "cocok untuk oleh-oleh khas daerah", "tersedia dalam berbagai ukuran dan warna"],
+  },
+  guide: {
+    expertise: ["Wisata Alam & Trekking", "Sejarah & Budaya", "Snorkeling & Diving", "Kuliner Lokal", "Fotografi Wisata", "Agrowisata"],
+    localLanguages: ["Bahasa Jawa", "Bahasa Sunda", "Bahasa Bali", "Bahasa Bugis"],
+  },
+  grocery: {
+    products: ["Beras", "Minyak Goreng", "Air Mineral Galon", "Gula Pasir", "Telur", "Mi Instan", "Kopi Bubuk", "Teh", "Gas LPG 3 kg", "Bumbu Dapur", "Sayur Segar"],
+  },
+  documentation: {
+    events: ["Festival", "Pameran", "Pekan", "Karnaval", "Parade"],
+    subjects: [
+      { subject: "Budaya Nusantara", images: IMAGES.culture },
+      { subject: "Kuliner Nusantara", images: [...IMAGES.riceMeal, ...IMAGES.padang, ...IMAGES.seafood] },
+      { subject: "Batik Nusantara", images: IMAGES.batik },
+      { subject: "Bahari", images: [...IMAGES.boat, ...IMAGES.pinisi, ...IMAGES.island] },
+      { subject: "Pesona Alam", images: [...IMAGES.hill, ...IMAGES.lake, ...IMAGES.village] },
+    ],
+  },
+};
 
 const FIRST_NAMES = ["Agus", "Budi", "Citra", "Dewi", "Eko", "Fitri", "Gilang", "Hendra", "Indah", "Joko", "Kartika", "Lestari", "Made", "Nyoman", "Oka", "Putri", "Rizky", "Sari", "Taufik", "Wayan", "Yudha", "Rina", "Bayu", "Ayu", "Dimas", "Nurul", "Fajar", "Maya", "Arif", "Wulan"];
 const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Saputra", "Lestari", "Nugroho", "Hidayat", "Kusuma", "Setiawan", "Permana", "Siregar", "Wibowo", "Rahayu", "Purnomo", "Utami", "Syahputra", "Maharani", "Firmansyah"];
+const FEMALE_FIRST_NAMES = new Set(["Citra", "Dewi", "Fitri", "Indah", "Kartika", "Lestari", "Putri", "Sari", "Rina", "Ayu", "Nurul", "Maya", "Wulan"]);
+const portraitFor = (fullName: string) =>
+  pickImage(FEMALE_FIRST_NAMES.has(fullName.split(" ")[0]) ? PORTRAITS.female : PORTRAITS.male);
 const FOREIGN_LANGUAGES = ["English", "Mandarin", "Jepang", "Belanda", "Jerman", "Prancis", "Korea", "Arab"];
 const OPENING_HOURS = ["06:00 - 18:00 WIB", "07:00 - 17:00 WIB", "08:00 - 16:00 WIB", "08:00 - 21:00 WIB", "24 Jam"];
 const ROOM_PRICES = ["Rp 250.000 - Rp 450.000 / malam", "Rp 400.000 - Rp 750.000 / malam", "Rp 650.000 - Rp 1.200.000 / malam", "Rp 1.000.000 - Rp 2.500.000 / malam", "Rp 1.500.000 - Rp 3.800.000 / malam"];
@@ -446,37 +355,37 @@ const rows = {
   logs: [] as Omit<Prisma.ActivityLogCreateManyInput, "id">[],
 };
 
-function generateUsers(theme: Theme, passwordHash: string): Member[] {
+function generateUsers(site: SiteProfile, passwordHash: string): Member[] {
   const baseMembers: Member[] = INITIAL_USERS.flatMap((u) =>
     u.tenantMemberships
-      .filter((m) => m.tenantId === theme.tenantId)
+      .filter((m) => m.tenantId === site.tenantId)
       .map((m) => ({ id: u.id, role: m.role as Role }))
   );
   const baseAdmin = baseMembers.find((m) => m.role === "WEBSITE_ADMIN")!;
-  const { total, inactive, suspended } = theme.extraUsers;
+  const { total, inactive, suspended } = site.extraUsers;
   const names = uniqueNames(FIRST_NAMES, LAST_NAMES, total);
   const active: Member[] = [...baseMembers];
 
   names.forEach((name, i) => {
-    const id = `dmy-user-${theme.code}-${pad(i + 1)}`;
+    const id = `dmy-user-${site.code}-${pad(i + 1)}`;
     const role: Role = i === 0 ? "WEBSITE_ADMIN" : "CONTENT_MANAGER";
     const status = i >= total - inactive - suspended ? (i >= total - suspended ? "SUSPENDED" : "INACTIVE") : "ACTIVE";
     const createdAt = new Date(NOW.getTime() - int(30, 200) * 24 * HOUR);
-    const email = `${slugify(name).replace("-", ".")}@${theme.emailDomain}`;
+    const email = `${slugify(name).replace("-", ".")}@${site.emailDomain}`;
 
     rows.users.push({
       id,
       name,
       email,
       passwordHash,
-      avatarUrl: chance(0.7) ? photo(pickOne(PHOTOS.people), 150) : null,
+      avatarUrl: chance(0.7) ? portraitFor(name) : null,
       phone: phone(),
       status,
       createdAt,
     });
-    rows.memberships.push({ userId: id, tenantId: theme.tenantId, role, createdAt });
+    rows.memberships.push({ userId: id, tenantId: site.tenantId, role, createdAt });
     rows.logs.push({
-      tenantId: theme.tenantId,
+      tenantId: site.tenantId,
       actorUserId: baseAdmin.id,
       action: "CREATE_USER",
       entityType: "User",
@@ -526,7 +435,7 @@ function attribution(members: Member[], approvalActive: boolean): Attribution & 
 
 /** Audit trail (and approval requests for tenants with the approval workflow) for one content item. */
 function recordHistory(
-  theme: Theme,
+  site: SiteProfile,
   approvalActive: boolean,
   moduleKey: ModuleKey,
   id: string,
@@ -534,7 +443,7 @@ function recordHistory(
   meta: ReturnType<typeof attribution>
 ) {
   const { label, entity } = MODULES[moduleKey];
-  const tenantId = theme.tenantId;
+  const tenantId = site.tenantId;
   const log = (actorUserId: string, action: string, description: string, createdAt: Date, entityType: string = entity) =>
     rows.logs.push({ tenantId, actorUserId, action, entityType, entityId: id, description, createdAt });
 
@@ -570,11 +479,12 @@ function recordHistory(
   else if (meta.status === "DRAFT" && chance(0.4)) approval("REJECTED", meta.updatedAt, pickOne(REJECTION_REASONS));
 }
 
-function generateContent(theme: Theme, members: Member[], approvalActive: boolean) {
-  const t = theme;
+function generateContent(site: SiteProfile, members: Member[], approvalActive: boolean) {
+  const t = THEME;
   const city = () => pickOne(t.cities);
   const street = () => `${pickOne(t.streets)} No. ${int(1, 150)}`;
-  const images = (pool: string[]) => pickSome(pool, 1, Math.min(3, pool.length)).map((id) => photo(id));
+  const byPrefix = <K extends string, T extends Record<K, string>>(list: readonly T[], key: K, name: string) =>
+    list.find((entry) => name.startsWith(`${entry[key]} `))!;
   const audit = (meta: Attribution) => ({
     status: meta.status,
     createdById: meta.createdById,
@@ -585,22 +495,23 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
     publishedAt: meta.publishedAt,
   });
   const item = (moduleKey: ModuleKey, i: number, title: string) => {
-    const id = `dmy-${MODULES[moduleKey].prefix}-${t.code}-${pad(i + 1)}`;
+    const id = `dmy-${MODULES[moduleKey].prefix}-${site.code}-${pad(i + 1)}`;
     const meta = attribution(members, approvalActive);
-    recordHistory(t, approvalActive, moduleKey, id, title, meta);
-    return { id, tenantId: t.tenantId, ...audit(meta) };
+    recordHistory(site, approvalActive, moduleKey, id, title, meta);
+    return { id, tenantId: site.tenantId, ...audit(meta) };
   };
 
-  uniqueNames(t.destination.prefixes, t.destination.names, ITEMS_PER_MODULE).forEach((name, i) => {
+  uniqueNames(t.destination.kinds.map((k) => k.prefix), t.destination.names, ITEMS_PER_MODULE).forEach((name, i) => {
     const base = item("destinations", i, name);
-    const blurb = pickOne(t.destination.blurbs);
-    const [mainImage, ...gallery] = shuffled(t.destination.photos).map((id) => photo(id));
+    const kind = byPrefix(t.destination.kinds, "prefix", name);
+    const blurb = pickOne(kind.blurbs);
+    const [mainImage, ...gallery] = pickImages(kind.images, kind.images.length);
     const hasCoordinates = chance(0.8);
     rows.destinations.push({
       ...base,
       name,
       slug: slugify(name),
-      category: pickOne(t.destination.categories),
+      category: kind.category,
       shortDescription: blurb,
       description: `${name} — ${blurb} ${pickOne(t.destination.details)}`,
       address: street(),
@@ -621,12 +532,13 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
   });
 
   uniqueNames(
-    t.accommodation.kinds.map(([kind]) => kind),
+    t.accommodation.kinds.map((k) => k.kind),
     t.accommodation.names,
     ITEMS_PER_MODULE
   ).forEach((name, i) => {
     const base = item("accommodations", i, name);
-    const typeLabel = t.accommodation.kinds.find(([kind]) => name.startsWith(`${kind} `))![1];
+    const kind = byPrefix(t.accommodation.kinds, "kind", name);
+    const typeLabel = kind.label;
     const facilities = pickSome(t.accommodation.facilities, 3, 6);
     const location = city();
     rows.accommodations.push({
@@ -639,20 +551,21 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
       location,
       priceRange: pickOne(ROOM_PRICES),
       facilities,
-      images: images(t.accommodation.photos),
+      images: pickImages(kind.images),
       whatsappNumber: phone(),
       isFeatured: base.status === "PUBLISHED" && chance(0.15),
     });
   });
 
   uniqueNames(
-    t.culinary.kinds.map(([kind]) => kind),
+    t.culinary.kinds.map((k) => k.kind),
     t.culinary.names,
     ITEMS_PER_MODULE
   ).forEach((name, i) => {
     const base = item("culinary", i, name);
-    const typeLabel = t.culinary.kinds.find(([kind]) => name.startsWith(`${kind} `))![1];
-    const menu = pickSome(t.culinary.menu, 3, 5);
+    const kind = byPrefix(t.culinary.kinds, "kind", name);
+    const typeLabel = kind.label;
+    const menu = pickSome(kind.menu, 3, 5);
     const location = city();
     rows.culinary.push({
       ...base,
@@ -665,20 +578,20 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
       menu: menu.join(", "),
       priceRange: pickOne(MEAL_PRICES),
       openingHours: pickOne(MEAL_HOURS),
-      images: images(t.culinary.photos),
+      images: pickImages(kind.images),
       whatsappNumber: phone(),
       isFeatured: base.status === "PUBLISHED" && chance(0.15),
     });
   });
 
   uniqueNames(
-    t.vehicle.kinds.map(([kind]) => kind),
+    t.vehicle.kinds.map((k) => k.kind),
     t.vehicle.operators,
     ITEMS_PER_MODULE
   ).forEach((combo, i) => {
     const serviceName = `Sewa ${combo}`;
     const base = item("vehicles", i, serviceName);
-    const [kind, typeLabel, capacity, minPrice, maxPrice] = t.vehicle.kinds.find(([k]) => combo.startsWith(`${k} `))!;
+    const { kind, label: typeLabel, capacity, minPrice, maxPrice, images } = byPrefix(t.vehicle.kinds, "kind", combo);
     const operator = combo.slice(kind.length + 1);
     const location = city();
     rows.vehicles.push({
@@ -688,20 +601,20 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
       description: `${typeLabel} berkapasitas ${capacity} orang dari ${operator}, siap mengantar ke berbagai destinasi di sekitar ${location}.`,
       rentalPrice: roundTo(int(minPrice, maxPrice), 25_000) || minPrice,
       capacity,
-      images: images(t.vehicle.photos),
+      images: pickImages(images),
       location,
       whatsappNumber: phone(),
     });
   });
 
   uniqueNames(
-    t.fashion.products.map(([product]) => product),
+    t.fashion.products.map((p) => p.product),
     t.fashion.motifs,
     ITEMS_PER_MODULE,
     " Motif "
   ).forEach((name, i) => {
     const base = item("fashion", i, name);
-    const [product, category, minPrice, maxPrice] = t.fashion.products.find(([p]) => name.startsWith(`${p} `))!;
+    const { product, category, minPrice, maxPrice, images } = byPrefix(t.fashion.products, "product", name);
     const seller = pickOne(t.fashion.sellers);
     rows.fashion.push({
       ...base,
@@ -710,7 +623,7 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
       description: `${product} ${name.slice(product.length + 1).toLowerCase()} dari ${seller}, ${pickOne(t.fashion.qualities)}.`,
       category,
       price: roundTo(int(minPrice, maxPrice), 5_000),
-      images: images(t.fashion.photos),
+      images: pickImages(images),
       sellerName: seller,
       location: city(),
       whatsappNumber: phone(),
@@ -724,10 +637,10 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
     rows.tourGuides.push({
       ...base,
       name,
-      profileImage: chance(0.8) ? photo(pickOne(PHOTOS.people), 400) : null,
+      profileImage: chance(0.8) ? portraitFor(name) : null,
       description: `Pemandu ${expertise[0].toLowerCase()} berpengalaman ${years} tahun di kawasan ${city()}.`,
       experienceYears: years,
-      languages: ["Bahasa Indonesia", t.guide.localLanguage, ...pickSome(FOREIGN_LANGUAGES, 0, 2)],
+      languages: ["Bahasa Indonesia", pickOne(t.guide.localLanguages), ...pickSome(FOREIGN_LANGUAGES, 0, 2)],
       expertise: expertise.join(", "),
       portfolio: chance(0.8)
         ? `Telah memandu lebih dari ${int(5, 120) * 10} wisatawan domestik dan mancanegara.${chance(0.5) ? " Bersertifikat HPI." : ""}`
@@ -750,13 +663,13 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
       description: `${storeName} di ${location} menyediakan kebutuhan harian wisatawan dan warga sekitar, buka setiap hari.`,
       products: pickSome(t.grocery.products, 4, 7).join(", "),
       address: `${street()}, ${location}`,
-      images: images(PHOTOS.grocery),
+      images: pickImages(IMAGES.grocery),
       whatsappNumber: phone(),
     });
   });
 
   uniqueNames(
-    t.documentation.events.flatMap((event) => t.documentation.subjects.map((subject) => `${event} ${subject}`)),
+    t.documentation.events.flatMap((event) => t.documentation.subjects.map(({ subject }) => `${event} ${subject}`)),
     ["2024", "2025", "2026"],
     ITEMS_PER_MODULE
   ).forEach((title, i) => {
@@ -764,18 +677,19 @@ function generateContent(theme: Theme, members: Member[], approvalActive: boolea
     const year = Number(title.slice(-4));
     const eventDate = capAtNow(new Date(Date.UTC(year, int(0, 11), int(1, 28), int(1, 12))));
     const location = city();
-    const [mediaId, ...galleryIds] = shuffled(t.documentation.photos);
+    const { images } = t.documentation.subjects.find(({ subject }) => title.includes(` ${subject} `))!;
+    const [mediaUrl, ...gallery] = pickImages(images, images.length);
     rows.documentations.push({
       ...base,
       title,
       description: `Dokumentasi ${title} yang berlangsung di ${location}, dihadiri warga dan wisatawan dari berbagai daerah.`,
       documentationType: pickOne(DOCUMENTATION_TYPES),
-      mediaUrl: photo(mediaId),
-      gallery: galleryIds.map((id) => photo(id)),
+      mediaUrl,
+      gallery,
       eventDate,
       location,
       socialMediaLink: chance(0.7)
-        ? pickOne([`https://instagram.com/${t.social}`, `https://youtube.com/@${t.social}`, `https://tiktok.com/@${t.social}`])
+        ? pickOne([`https://instagram.com/${site.social}`, `https://youtube.com/@${site.social}`, `https://tiktok.com/@${site.social}`])
         : null,
     });
   });
@@ -811,7 +725,7 @@ async function resetDummyData() {
 }
 
 async function main() {
-  const tenantIds = THEMES.map((t) => t.tenantId);
+  const tenantIds = SITES.map((s) => s.tenantId);
   const [tenantCount, roles, baseUserCount] = await Promise.all([
     prisma.tenant.count({ where: { id: { in: tenantIds } } }),
     prisma.role.findMany({ select: { id: true, name: true } }),
@@ -827,10 +741,10 @@ async function main() {
   if (process.argv.includes("--reset")) await resetDummyData();
 
   const passwordHash = bcrypt.hashSync(DUMMY_PASSWORD, 10);
-  for (const theme of THEMES) {
-    const approvalActive = INITIAL_TENANTS.find((t) => t.id === theme.tenantId)!.settings.approvalActive;
-    const members = generateUsers(theme, passwordHash);
-    generateContent(theme, members, approvalActive);
+  for (const site of SITES) {
+    const approvalActive = INITIAL_TENANTS.find((t) => t.id === site.tenantId)!.settings.approvalActive;
+    const members = generateUsers(site, passwordHash);
+    generateContent(site, members, approvalActive);
   }
 
   // Logs get ids in chronological order so re-runs reproduce the same ids.

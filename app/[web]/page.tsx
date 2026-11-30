@@ -11,7 +11,7 @@ import {
   Mail,
   Lock,
 } from "lucide-react";
-import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export default async function PublicWebPage({
 }) {
   const { web } = await params;
   const query = await searchParams;
-  if (!["web-a", "web-b", "web-c"].includes(web)) {
+  if (!isWebSlug(web)) {
     notFound();
   }
 
@@ -493,7 +493,7 @@ export default async function PublicWebPage({
                     <div className="space-y-2">
                       <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-[#e3e8ee] mb-3">
                         <Image
-                          src={v.images[0] || "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=800"}
+                          src={v.images[0] || "/images/seed/mpv-1.webp"}
                           alt={v.serviceName}
                           fill
                           className="object-cover"
@@ -591,13 +591,19 @@ export default async function PublicWebPage({
                     className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border-2 border-white shadow-sm">
-                        <Image
-                          src={g.profileImage || "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200"}
-                          alt={g.name}
-                          fill
-                          className="object-cover"
-                        />
+                      <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border-2 border-white shadow-sm flex items-center justify-center text-sm font-medium text-[#1c1e54]">
+                        {g.profileImage ? (
+                          <Image src={g.profileImage} alt={g.name} fill className="object-cover" />
+                        ) : (
+                          <span>
+                            {g.name
+                              .split(" ")
+                              .map((part) => part[0])
+                              .slice(0, 2)
+                              .join("")
+                              .toUpperCase()}
+                          </span>
+                        )}
                       </div>
                       <div>
                         <h4 className="text-xs font-medium text-[#0d253d]">{g.name}</h4>

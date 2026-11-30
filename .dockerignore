@@ -8,3 +8,5 @@ tsconfig.tsbuildinfo
 Dockerfile
 docker-compose.yml
 .dockerignore
+# personal data: mounted into the migrate container instead of baked into images
+prisma/data

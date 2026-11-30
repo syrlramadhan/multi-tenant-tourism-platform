@@ -20,8 +20,9 @@ import {
   Shield,
   Globe,
   LogOut,
+  KeyRound,
 } from "lucide-react";
-import { resolveTenantFromWebParam } from "@/lib/tenant/resolver";
+import { isWebSlug, resolveTenantFromWebParam } from "@/lib/tenant/resolver";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -33,7 +34,7 @@ export default async function TenantDashboardLayout({
   params: Promise<{ web: string }>;
 }) {
   const { web } = await params;
-  if (!["web-a", "web-b", "web-c"].includes(web)) {
+  if (!isWebSlug(web)) {
     redirect("/web-a/login");
   }
 
@@ -235,13 +236,22 @@ export default async function TenantDashboardLayout({
                 </span>
               </div>
             </div>
-            <Link
-              href="/api/auth/logout"
-              title="Keluar"
-              className="text-rose-500 hover:text-rose-300 p-1.5 rounded hover:bg-white/10 transition-colors"
-            >
-              <LogOut className="h-4 w-4" />
-            </Link>
+            <div className="flex items-center gap-0.5">
+              <Link
+                href={`/${web}/dashboard/akun`}
+                title="Akun Saya & Ganti Kata Sandi"
+                className="text-[#64748d] hover:text-[#533afd] p-1.5 rounded hover:bg-white transition-colors"
+              >
+                <KeyRound className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/api/auth/logout"
+                title="Keluar"
+                className="text-rose-500 hover:text-rose-300 p-1.5 rounded hover:bg-white/10 transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         </aside>
 

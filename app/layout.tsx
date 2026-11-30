@@ -12,7 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className="h-full antialiased">
+    // Browser extensions add attributes to <html> (e.g. data-cvr-extension) before React hydrates.
+    <html lang="id" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col font-sans bg-canvas text-ink">
         {children}
       </body>

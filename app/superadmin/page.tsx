@@ -7,6 +7,7 @@ import {
   History,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { getWebSlugFromTenantId } from "@/lib/tenant/resolver";
 import { Card, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ export default async function SuperadminOverview() {
             </h1>
           </div>
           <p className="text-xs text-[#64748d]">
-            Pengawasan 3 website pariwisata, isolasi tenant, matriks fitur, dan direktori pengguna.
+            Pengawasan seluruh website pariwisata, isolasi tenant, matriks fitur, dan direktori pengguna.
           </p>
         </div>
 
@@ -106,7 +107,7 @@ export default async function SuperadminOverview() {
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-[#0d253d] flex items-center gap-1.5">
             <Globe className="h-4 w-4 text-[#533afd]" />
-            <span>Kondisi 3 Website Pariwisata (Tenants)</span>
+            <span>Kondisi {tenants.length} Website Pariwisata (Tenants)</span>
           </h2>
           <Link
             href="/superadmin/websites"
@@ -171,7 +172,7 @@ export default async function SuperadminOverview() {
 
                 <div className="pt-2 flex items-center gap-2">
                   <Link
-                    href={t.id === "tenant-b" ? "/web-b/dashboard" : t.id === "tenant-c" ? "/web-c/dashboard" : "/web-a/dashboard"}
+                    href={`/${getWebSlugFromTenantId(t.id)}/dashboard`}
                     className="flex-1 text-center py-1.5 px-3 rounded-full text-xs font-medium bg-[#f6f9fc] hover:bg-[#e3e8ee] text-[#0d253d] transition-colors"
                   >
                     Buka CMS
