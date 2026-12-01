@@ -47,12 +47,12 @@ export function WebLoginClient({ web, tenant, showDemoAccounts }: LoginClientPro
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState<"idle" | "checking" | "redirecting">("idle");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setLoading(true);
+    setStage("checking");
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -67,6 +67,8 @@ export function WebLoginClient({ web, tenant, showDemoAccounts }: LoginClientPro
       }
 
       const targetPath = data.redirectTo || (data.user?.isSuperadmin ? "/superadmin" : `/${web}/dashboard`);
+      // Not reset on success: the spinner stays until the dashboard replaces this page.
+      setStage("redirecting");
       router.push(targetPath);
       router.refresh();
     } catch (err: unknown) {
@@ -75,8 +77,7 @@ export function WebLoginClient({ web, tenant, showDemoAccounts }: LoginClientPro
       } else {
         setError("Terjadi kesalahan");
       }
-    } finally {
-      setLoading(false);
+      setStage("idle");
     }
   };
 
@@ -162,11 +163,11 @@ export function WebLoginClient({ web, tenant, showDemoAccounts }: LoginClientPro
                 type="submit"
                 variant="primary"
                 size="md"
-                isLoading={loading}
+                isLoading={stage !== "idle"}
                 className="w-full mt-2"
               >
-                <Lock className="h-4 w-4 mr-1.5" />
-                Masuk ke CMS
+                {stage === "idle" && <Lock className="h-4 w-4 mr-1.5" />}
+                {stage === "checking" ? "Memeriksa akun..." : stage === "redirecting" ? "Membuka dashboard..." : "Masuk ke CMS"}
               </Button>
             </form>
 

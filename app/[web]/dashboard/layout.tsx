@@ -81,11 +81,11 @@ export default async function TenantDashboardLayout({
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#f6f9fc] flex flex-col font-sans">
-      <div className="flex-1 flex overflow-hidden">
+    <div className="h-dvh bg-[#f6f9fc] flex flex-col font-sans">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Sidebar */}
         <aside className="w-64 bg-white border-r border-[#e3e8ee] flex flex-col justify-between hidden md:flex flex-shrink-0">
-          <div className="p-4 space-y-6 overflow-y-auto">
+          <div className="flex-1 min-h-0 p-4 space-y-6 overflow-y-auto">
             {/* Website Switcher Card */}
             <div className="p-3 rounded-xl bg-[#f6f9fc] border border-[#e3e8ee] space-y-2.5">
               <div className="flex items-center justify-between">
@@ -222,7 +222,7 @@ export default async function TenantDashboardLayout({
           </div>
 
           {/* User footer in sidebar */}
-          <div className="p-4 border-t border-[#e3e8ee] bg-[#f6f9fc]/50 flex items-center justify-between text-xs">
+          <div className="flex-shrink-0 p-4 border-t border-[#e3e8ee] bg-[#f6f9fc]/50 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 truncate">
               <div className="w-7 h-7 rounded-full bg-[#1c1e54] text-white flex items-center justify-center font-medium text-xs flex-shrink-0">
                 {userInitials}

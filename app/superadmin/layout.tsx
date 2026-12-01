@@ -42,11 +42,11 @@ export default async function SuperadminLayout({
   ];
 
   return (
-    <div className="min-h-screen bg-[#f6f9fc] flex flex-col font-sans">
-      <div className="flex-1 flex overflow-hidden">
+    <div className="h-dvh bg-[#f6f9fc] flex flex-col font-sans">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Dark Navy Superadmin Sidebar */}
-        <aside className="w-64 bg-[#1c1e54] text-white flex flex-col justify-between hidden md:flex border-r border-[#273951]">
-          <div className="p-4 space-y-6">
+        <aside className="w-64 bg-[#1c1e54] text-white flex flex-col justify-between hidden md:flex flex-shrink-0 border-r border-[#273951]">
+          <div className="flex-1 min-h-0 p-4 space-y-6 overflow-y-auto">
             {/* Superadmin Platform Badge */}
             <div className="flex items-center gap-2.5 px-2 py-3 border-b border-white/10">
               <div className="w-8 h-8 rounded-full bg-[#533afd] flex items-center justify-center text-white font-bold shadow-md">
@@ -86,7 +86,7 @@ export default async function SuperadminLayout({
           </div>
 
           {/* User profile footer */}
-          <div className="p-4 border-t border-white/10 bg-black/20 flex items-center justify-between text-xs">
+          <div className="flex-shrink-0 p-4 border-t border-white/10 bg-black/20 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 truncate">
               <div className="w-7 h-7 rounded-full bg-amber-400 text-[#1c1e54] flex items-center justify-center font-bold text-xs flex-shrink-0">
                 S
