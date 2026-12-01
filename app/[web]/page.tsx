@@ -696,10 +696,10 @@ export default async function PublicWebPage({
                       className="p-0 overflow-hidden hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
                     >
                       <div className="h-14 stripe-hero-mesh" />
-                      <div className="px-5 pb-5 -mt-8 flex-1 flex flex-col gap-3">
-                        <div className="relative w-16 h-16 rounded-full overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-base font-medium text-[#1c1e54]">
+                      <div className="px-5 pb-5 -mt-10 flex-1 flex flex-col gap-3">
+                        <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-lg font-medium text-[#1c1e54]">
                           {u.avatarUrl ? (
-                            <Image src={u.avatarUrl} alt={u.name} fill sizes="64px" className="object-cover" />
+                            <Image src={u.avatarUrl} alt={u.name} fill sizes="80px" className="object-cover" />
                           ) : (
                             <span>{initials(u.name)}</span>
                           )}
