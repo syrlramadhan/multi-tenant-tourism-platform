@@ -26,10 +26,18 @@ const SECTION_PAGE_SIZE = {
   akomodasi: 4,
   kuliner: 4,
   kendaraan: 4,
-  fashion: 5,
-  "tour-guides": 5,
+  fashion: 6,
+  "tour-guides": 6,
 } as const;
 type SectionId = keyof typeof SECTION_PAGE_SIZE;
+
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
 export default async function PublicWebPage({
   params,
@@ -75,6 +83,14 @@ export default async function PublicWebPage({
   const vehicles = vehiclePage.items;
   const fashionItems = fashionPage.items;
   const tourGuides = tourGuidePage.items;
+  // Everyone working on this website is listed as its guide team; coordinators (website admins) first.
+  const guideTeam = allUsers
+    .filter((u) => u.status === "ACTIVE" && u.tenantMemberships.some((m) => m.tenantId === tenant.id))
+    .map((u) => ({
+      ...u,
+      isCoordinator: u.tenantMemberships.some((m) => m.tenantId === tenant.id && m.role === "WEBSITE_ADMIN"),
+    }))
+    .sort((a, b) => Number(b.isCoordinator) - Number(a.isCoordinator) || a.name.localeCompare(b.name, "id"));
 
   // Page links keep every other section on the page it currently shows.
   const currentPages: Record<SectionId, number> = {
@@ -526,106 +542,132 @@ export default async function PublicWebPage({
           </section>
         )}
 
-        {/* SECTION 5: FASHION & TOUR GUIDES */}
-        <section className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {features.fashion !== false && fashionItems.length > 0 && (
-            <div id="fashion" className="space-y-4">
-              <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
-                Cenderamata & Oleh-oleh
-              </span>
-              <h2 className="text-xl font-light text-[#0d253d]">
-                Fashion & Kerajinan Tradisional
-              </h2>
+        {/* SECTION 5: FASHION */}
+        {features.fashion !== false && fashionItems.length > 0 && (
+          <section id="fashion" className="max-w-7xl mx-auto px-6 space-y-4">
+            <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+              Cenderamata & Oleh-oleh
+            </span>
+            <h2 className="text-xl font-light text-[#0d253d]">
+              Fashion & Kerajinan Tradisional
+            </h2>
 
-              <div className="space-y-3">
-                {fashionItems.map((f) => (
-                  <div
-                    key={f.id}
-                    className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-[#e3e8ee] flex-shrink-0">
-                        <Image
-                          src={f.images[0] || "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400"}
-                          alt={f.name}
-                          fill
-                          className="object-cover"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-[#533afd] font-medium block">
-                          {f.category}
-                        </span>
-                        <h4 className="text-xs font-medium text-[#0d253d]">{f.name}</h4>
-                        <span className="text-xs font-semibold text-[#0d253d] tnum">
-                          {formatRupiah(f.price)}
-                        </span>
-                      </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {fashionItems.map((f) => (
+                <div
+                  key={f.id}
+                  className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-[#e3e8ee] flex-shrink-0">
+                      <Image
+                        src={f.images[0] || "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400"}
+                        alt={f.name}
+                        fill
+                        className="object-cover"
+                      />
                     </div>
-                    <WhatsAppButton
-                      phone={f.whatsappNumber}
-                      label="Beli"
-                      size="sm"
-                    />
+                    <div>
+                      <span className="text-[10px] text-[#533afd] font-medium block">
+                        {f.category}
+                      </span>
+                      <h4 className="text-xs font-medium text-[#0d253d]">{f.name}</h4>
+                      <span className="text-xs font-semibold text-[#0d253d] tnum">
+                        {formatRupiah(f.price)}
+                      </span>
+                    </div>
                   </div>
-                ))}
-              </div>
-
-              {sectionPagination("fashion", fashionPage, "produk", "pt-2")}
+                  <WhatsAppButton
+                    phone={f.whatsappNumber}
+                    label="Beli"
+                    size="sm"
+                  />
+                </div>
+              ))}
             </div>
-          )}
 
-          {features.tour_guides !== false && tourGuides.length > 0 && (
-            <div id="tour-guides" className="space-y-4">
-              <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
-                Pemandu Berlisensi
-              </span>
-              <h2 className="text-xl font-light text-[#0d253d]">
-                Tour Guide & Narasumber
-              </h2>
+            {sectionPagination("fashion", fashionPage, "produk", "pt-2")}
+          </section>
+        )}
 
-              <div className="space-y-3">
-                {tourGuides.map((g) => (
-                  <div
-                    key={g.id}
-                    className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border-2 border-white shadow-sm flex items-center justify-center text-sm font-medium text-[#1c1e54]">
-                        {g.profileImage ? (
-                          <Image src={g.profileImage} alt={g.name} fill className="object-cover" />
-                        ) : (
-                          <span>
-                            {g.name
-                              .split(" ")
-                              .map((part) => part[0])
-                              .slice(0, 2)
-                              .join("")
-                              .toUpperCase()}
+        {/* SECTION 6: TOUR GUIDES & THE WEBSITE'S TEAM */}
+        {features.tour_guides !== false && (tourGuides.length > 0 || guideTeam.length > 0) && (
+          <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4">
+            <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+              Pemandu Wisata
+            </span>
+            <h2 className="text-xl font-light text-[#0d253d]">
+              Tim Pemandu {settings.siteName}
+            </h2>
+
+            {tourGuides.length > 0 && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {tourGuides.map((g) => (
+                    <div
+                      key={g.id}
+                      className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border-2 border-white shadow-sm flex items-center justify-center text-sm font-medium text-[#1c1e54]">
+                          {g.profileImage ? (
+                            <Image src={g.profileImage} alt={g.name} fill className="object-cover" />
+                          ) : (
+                            <span>{initials(g.name)}</span>
+                          )}
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-medium text-[#0d253d]">{g.name}</h4>
+                          <span className="text-[11px] text-[#64748d] block">{g.expertise}</span>
+                          <span className="text-[10px] text-[#533afd] font-medium">
+                            {g.experienceYears} Tahun Pengalaman · {g.languages.join(", ")}
                           </span>
+                        </div>
+                      </div>
+                      <WhatsAppButton
+                        phone={g.whatsappNumber}
+                        label="Hubungi"
+                        size="sm"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {sectionPagination("tour-guides", tourGuidePage, "pemandu", "pt-2")}
+              </>
+            )}
+
+            {guideTeam.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <p className="text-xs text-[#64748d]">
+                  {guideTeam.length} anggota tim {settings.siteName}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                  {guideTeam.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-3 rounded-xl border border-[#e3e8ee] bg-white flex items-center gap-3"
+                    >
+                      <div className="relative w-10 h-10 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 flex items-center justify-center text-xs font-medium text-[#1c1e54]">
+                        {u.avatarUrl ? (
+                          <Image src={u.avatarUrl} alt={u.name} fill sizes="40px" className="object-cover" />
+                        ) : (
+                          <span>{initials(u.name)}</span>
                         )}
                       </div>
-                      <div>
-                        <h4 className="text-xs font-medium text-[#0d253d]">{g.name}</h4>
-                        <span className="text-[11px] text-[#64748d] block">{g.expertise}</span>
+                      <div className="min-w-0">
+                        <h4 className="text-xs font-medium text-[#0d253d] truncate">{u.name}</h4>
                         <span className="text-[10px] text-[#533afd] font-medium">
-                          {g.experienceYears} Tahun Pengalaman · {g.languages.join(", ")}
+                          {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
                         </span>
                       </div>
                     </div>
-                    <WhatsAppButton
-                      phone={g.whatsappNumber}
-                      label="Hubungi"
-                      size="sm"
-                    />
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-
-              {sectionPagination("tour-guides", tourGuidePage, "pemandu", "pt-2")}
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
       </main>
 
       {/* Site-Wide Footer */}
