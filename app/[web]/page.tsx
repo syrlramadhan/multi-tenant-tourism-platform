@@ -20,6 +20,7 @@ import { WhatsAppButton } from "@/components/shared/whatsapp-button";
 import { LecturerPhoto } from "@/components/shared/lecturer-photo";
 import { PaginationBar } from "@/components/ui/pagination";
 import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
+import { ScrollHeader } from "./scroll-header";
 
 // Each section paginates on its own query param, named after the section's anchor id (e.g. ?kuliner=2).
 const SECTION_PAGE_SIZE = {
@@ -130,23 +131,23 @@ export default async function PublicWebPage({
   return (
     <div className="min-h-screen bg-white text-[#0d253d] font-sans selection:bg-[#533afd] selection:text-white flex flex-col">
       {/* Navigation Bar */}
-      <div className="sticky top-0 z-50 border-b border-[#e3e8ee] bg-white/80 backdrop-blur-md">
-        <nav className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <ScrollHeader>
+        <nav className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-sm font-semibold"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-sm font-semibold"
               style={{ backgroundColor: tenant.brandColor }}
             >
-              <Compass className="h-5 w-5" />
+              <Compass className="h-4 w-4" />
             </div>
             <div>
-              <span className="text-lg font-light tracking-tight text-[#0d253d] block leading-tight">
+              <span className="text-base font-light tracking-tight text-[#0d253d] block leading-tight">
                 {settings.siteName}
               </span>
             </div>
           </div>
 
-          <div className="hidden md:flex items-center gap-6 text-xs font-medium text-[#273951]">
+          <div className="hidden lg:flex items-center gap-6 text-xs font-medium text-[#273951]">
             {features.destinations !== false && (
               <a href="#destinasi" className="hover:text-[#533afd] transition-colors">
                 Destinasi
@@ -196,10 +197,10 @@ export default async function PublicWebPage({
             </Link>
           </div>
         </nav>
-      </div>
+      </ScrollHeader>
 
-      {/* Atmospheric Stripe Gradient Mesh Hero Header */}
-      <header className="relative stripe-hero-mesh border-b border-[#e3e8ee] overflow-hidden">
+      {/* Hero header; pt-14 matches the fixed navbar's h-14 so the gradient runs under it */}
+      <header className="relative stripe-hero-mesh border-b border-[#e3e8ee] overflow-hidden pt-14">
         {/* Hero Section */}
         <div className="max-w-7xl mx-auto px-6 pt-12 pb-24 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
@@ -259,7 +260,7 @@ export default async function PublicWebPage({
       <main className="flex-1 space-y-24 py-16">
         {/* SECTION 1: DESTINASI WISATA */}
         {features.destinations !== false && destinationPage.total > 0 && (
-          <section id="destinasi" className="max-w-7xl mx-auto px-6 scroll-mt-24">
+          <section id="destinasi" className="max-w-7xl mx-auto px-6 scroll-mt-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
               <div>
                 <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
@@ -379,7 +380,7 @@ export default async function PublicWebPage({
 
         {/* SECTION 2: AKOMODASI */}
         {features.accommodations !== false && accommodations.length > 0 && (
-          <section id="akomodasi" className="max-w-7xl mx-auto px-6 scroll-mt-24">
+          <section id="akomodasi" className="max-w-7xl mx-auto px-6 scroll-mt-20">
             <div className="p-8 md:p-12 card-cream space-y-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
@@ -441,7 +442,7 @@ export default async function PublicWebPage({
 
         {/* SECTION 3: KULINER UNGGULAN */}
         {features.culinary !== false && culinaries.length > 0 && (
-          <section id="kuliner" className="max-w-7xl mx-auto px-6 scroll-mt-24">
+          <section id="kuliner" className="max-w-7xl mx-auto px-6 scroll-mt-20">
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
               <div>
                 <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
@@ -496,7 +497,7 @@ export default async function PublicWebPage({
 
         {/* SECTION 4: KENDARAAN (Sewa Transportasi) */}
         {features.vehicles !== false && vehicles.length > 0 && (
-          <section id="kendaraan" className="max-w-7xl mx-auto px-6 scroll-mt-24">
+          <section id="kendaraan" className="max-w-7xl mx-auto px-6 scroll-mt-20">
             <div className="p-8 rounded-2xl bg-[#f6f9fc] border border-[#e3e8ee] space-y-6">
               <div>
                 <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
@@ -551,7 +552,7 @@ export default async function PublicWebPage({
 
         {/* SECTION 5: FASHION */}
         {features.fashion !== false && fashionItems.length > 0 && (
-          <section id="fashion" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-24">
+          <section id="fashion" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
             <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
               Cenderamata & Oleh-oleh
             </span>
@@ -599,7 +600,7 @@ export default async function PublicWebPage({
 
         {/* SECTION 6: TOUR GUIDES & THE WEBSITE'S TEAM */}
         {features.tour_guides !== false && (tourGuides.length > 0 || guideTeam.length > 0) && (
-          <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-24">
+          <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
             <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
               Pemandu Wisata
             </span>
@@ -677,7 +678,7 @@ export default async function PublicWebPage({
         )}
 
         {/* SECTION 7: DOSEN (managed by superadmins, not tied to this website's content) */}
-        <section id="dosen" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-24">
+        <section id="dosen" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
           <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
             Dosen
           </span>
