@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, hasTenantAccess } from "@/lib/auth";
+import { NOT_CONTENT_OWNER_MESSAGE, canEditContent, getCurrentUser, hasTenantAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseAttractions } from "@/lib/attraction-input";
+import { parseDestinationImages } from "@/lib/destination-images";
 
 export async function GET(
   request: Request,
@@ -47,8 +48,11 @@ export async function PUT(
     if (!hasTenantAccess(sessionUser, existing.tenantId)) {
       return NextResponse.json({ error: "Anda tidak memiliki akses ke website ini." }, { status: 403 });
     }
+    if (!canEditContent(sessionUser, existing)) {
+      return NextResponse.json({ error: NOT_CONTENT_OWNER_MESSAGE }, { status: 403 });
+    }
 
-    // Requests without `attractions` (e.g. status-only updates) leave the DTW list untouched.
+    // Requests without `attractions` leave the DTW list untouched.
     let attractions;
     if (body.attractions !== undefined) {
       const parsed = parseAttractions(body.attractions);
@@ -56,8 +60,16 @@ export async function PUT(
       attractions = parsed.data;
     }
 
-    // Server-side update: strictly updates updatedById to sessionUser.userId
-    const updated = await db.updateDestination(id, body, sessionUser.userId, attractions);
+    const images = parseDestinationImages(body.mainImage ?? existing.mainImage, body.gallery ?? existing.gallery);
+    if (!images.data) return NextResponse.json({ error: images.error }, { status: 400 });
+
+    // Server-side update: updatedById is the session user; there is no review step, so saved content is published.
+    const updated = await db.updateDestination(
+      id,
+      { ...body, ...images.data, status: "PUBLISHED" },
+      sessionUser.userId,
+      attractions
+    );
 
     // Activity log
     await db.logActivity({
@@ -94,6 +106,9 @@ export async function DELETE(
 
     if (!hasTenantAccess(sessionUser, existing.tenantId)) {
       return NextResponse.json({ error: "Anda tidak memiliki akses ke website ini." }, { status: 403 });
+    }
+    if (!canEditContent(sessionUser, existing)) {
+      return NextResponse.json({ error: NOT_CONTENT_OWNER_MESSAGE }, { status: 403 });
     }
 
     await db.deleteDestination(id);

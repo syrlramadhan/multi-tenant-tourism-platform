@@ -1,12 +1,21 @@
 import React from "react";
+import Link from "next/link";
 import { Camera } from "lucide-react";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { canEditContent } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
-import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
+import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, type PageSearchParams } from "@/components/ui/pagination";
 import { formatIndonesianDate } from "@/lib/utils";
+import {
+  AddContentButton,
+  ContentRowAction,
+  UploadTabs,
+  emptyUploadsText,
+  uploadListRequest,
+  uploadTabHref,
+} from "../content-pages";
 
 export default async function CMSDocumentationsPage({
   params,
@@ -32,9 +41,11 @@ export default async function CMSDocumentationsPage({
     );
   }
 
-  const [result, users] = await Promise.all([
-    db.getDocumentationsPage({ tenantId: tenant.id, page: await requestedPage(searchParams), pageSize: DEFAULT_PAGE_SIZE }),
+  const { session, tab, page, uploadFilter } = await uploadListRequest(web, searchParams);
+  const [result, users, counts] = await Promise.all([
+    db.getDocumentationsPage({ tenantId: tenant.id, ...uploadFilter, page, pageSize: DEFAULT_PAGE_SIZE }),
     db.getUsers(tenant.id),
+    db.countUploads("documentations", tenant.id, session.userId),
   ]);
   const items = result.items;
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -50,9 +61,13 @@ export default async function CMSDocumentationsPage({
             Kelola liputan festival tahunan, galeri foto seni pertunjukan, dan rilis media pariwisata.
           </p>
         </div>
+
+        <AddContentButton web={web} moduleKey="documentations" />
       </div>
 
       <Card variant="light" className="p-0 overflow-hidden">
+        <UploadTabs basePath={`/${web}/dashboard/documentations`} active={tab} counts={counts} />
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
             <tr>
@@ -60,16 +75,26 @@ export default async function CMSDocumentationsPage({
               <th className="py-3 px-4">Tipe Acara</th>
               <th className="py-3 px-4">Tanggal Kegiatan</th>
               <th className="py-3 px-4">Diunggah Oleh</th>
-              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e3e8ee]">
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-[#64748d]">
+                  {emptyUploadsText(tab, "dokumentasi")}
+                </td>
+              </tr>
+            )}
             {items.map((i) => {
               const author = userMap.get(i.createdById);
+              const href = `/${web}/dashboard/documentations/${i.id}`;
               return (
                 <tr key={i.id} className="hover:bg-[#f6f9fc]/50">
                   <td className="py-3 px-4 font-medium text-[#0d253d]">
-                    <span className="block truncate max-w-xs">{i.title}</span>
+                    <Link href={href} className="block truncate max-w-xs hover:text-[#533afd]">
+                      {i.title}
+                    </Link>
                     <span className="text-[10px] text-[#64748d]">{i.location}</span>
                   </td>
                   <td className="py-3 px-4 text-[#64748d]">{i.documentationType}</td>
@@ -84,14 +109,19 @@ export default async function CMSDocumentationsPage({
                       compact
                     />
                   </td>
-                  <td className="py-3 px-4">
-                    <StatusBadge status={i.status} />
+                  <td className="py-3 px-4 text-right">
+                    <ContentRowAction
+                      href={href}
+                      canEdit={canEditContent(session, i)}
+                      uploaderName={author?.name}
+                    />
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </Card>
 
       <PaginationBar
@@ -99,7 +129,7 @@ export default async function CMSDocumentationsPage({
         pageSize={DEFAULT_PAGE_SIZE}
         total={result.total}
         noun="dokumentasi"
-        hrefForPage={pageHref(`/${web}/dashboard/documentations`)}
+        hrefForPage={pageHref(uploadTabHref(`/${web}/dashboard/documentations`, tab))}
       />
     </div>
   );

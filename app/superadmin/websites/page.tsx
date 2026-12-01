@@ -94,13 +94,6 @@ export default async function SuperadminWebsitesPage() {
                     {activeFeatures.length} / 8 Modul ON
                   </span>
                 </div>
-
-                <div className="flex items-center justify-between py-1">
-                  <span className="text-[#64748d]">Workflow Persetujuan</span>
-                  <span className="font-medium text-[#0d253d]">
-                    {t.settings.approvalActive ? "Wajib Approval" : "Publikasi Langsung"}
-                  </span>
-                </div>
               </div>
 
               <div className="pt-2 flex items-center gap-2">

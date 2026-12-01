@@ -10,7 +10,6 @@ import {
   UserCheck,
   ShoppingBag,
   Camera,
-  ClipboardCheck,
   Users,
   Settings,
   History,
@@ -177,17 +176,9 @@ export default async function TenantDashboardLayout({
               {/* Administrasi */}
               <div>
                 <span className="text-[10px] font-semibold text-[#64748d] uppercase tracking-wider block px-2 mb-1.5">
-                  Administrasi & Approval
+                  Administrasi
                 </span>
                 <nav className="space-y-0.5 text-xs font-medium">
-                  <Link
-                    href={`/${web}/dashboard/approvals`}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[#0d253d] hover:bg-[#f6f9fc] hover:text-[#533afd] transition-colors"
-                  >
-                    <ClipboardCheck className="h-4 w-4 text-[#64748d]" />
-                    <span>Persetujuan Konten</span>
-                  </Link>
-
                   <Link
                     href={`/${web}/dashboard/users`}
                     className="flex items-center justify-between px-3 py-2 rounded-lg text-[#0d253d] hover:bg-[#f6f9fc] hover:text-[#533afd] transition-colors"

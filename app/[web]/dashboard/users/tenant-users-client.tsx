@@ -211,7 +211,7 @@ export function TenantUsersClient({
                   onChange={(e) => setRole(e.target.value as "WEBSITE_ADMIN" | "CONTENT_MANAGER")}
                 >
                   <option value="CONTENT_MANAGER">Content Manager (Dapat membuat & mengedit konten)</option>
-                  <option value="WEBSITE_ADMIN">Website Admin (Kelola staf & persetujuan konten)</option>
+                  <option value="WEBSITE_ADMIN">Website Admin (Kelola staf & konfigurasi website)</option>
                 </Select>
               </div>
 

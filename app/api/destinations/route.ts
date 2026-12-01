@@ -3,6 +3,7 @@ import { getCurrentUser, hasTenantAccess } from "@/lib/auth";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { parseAttractions } from "@/lib/attraction-input";
+import { parseDestinationImages } from "@/lib/destination-images";
 
 export async function GET(request: Request) {
   try {
@@ -82,7 +83,6 @@ export async function POST(request: Request) {
       mainImage,
       gallery,
       whatsappNumber,
-      status,
     } = body;
 
     if (!name || !category || !shortDescription) {
@@ -95,6 +95,10 @@ export async function POST(request: Request) {
     const { data: attractions, error: attractionError } = parseAttractions(body.attractions ?? []);
     if (!attractions) {
       return NextResponse.json({ error: attractionError }, { status: 400 });
+    }
+    const { data: images, error: imageError } = parseDestinationImages(mainImage, gallery);
+    if (!images) {
+      return NextResponse.json({ error: imageError }, { status: 400 });
     }
 
     // Generate unique slug
@@ -119,10 +123,11 @@ export async function POST(request: Request) {
         ticketPrice: parseFloat(ticketPrice) || 0,
         openingHours: openingHours || "08:00 - 17:00",
         facilities: Array.isArray(facilities) ? facilities : facilities ? [facilities] : [],
-        mainImage: mainImage || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800",
-        gallery: Array.isArray(gallery) ? gallery : [],
+        mainImage: images.mainImage,
+        gallery: images.gallery,
         whatsappNumber: whatsappNumber || "",
-        status: status || "PUBLISHED",
+        // No review step: whatever is uploaded goes live immediately.
+        status: "PUBLISHED",
         isFeatured: false,
       },
       sessionUser.userId,

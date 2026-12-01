@@ -136,6 +136,18 @@ export function hasTenantAccess(
 }
 
 /**
+ * Content may only be edited or deleted by the member who uploaded it (superadmins may moderate).
+ * Reviewing in the approval workflow is separate and stays with website admins.
+ */
+export function canEditContent(user: SessionPayload, content: { tenantId: string; createdById: string }): boolean {
+  if (user.isSuperadmin) return true;
+  return hasTenantAccess(user, content.tenantId) && content.createdById === user.userId;
+}
+
+export const NOT_CONTENT_OWNER_MESSAGE =
+  "Anda hanya dapat mengubah atau menghapus konten yang Anda unggah sendiri.";
+
+/**
  * Verifies user has access to the specified tenant with appropriate role.
  * Superadmin always bypasses tenant checks with global access.
  */

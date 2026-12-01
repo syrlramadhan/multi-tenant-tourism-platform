@@ -3,11 +3,12 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save, Trash2, Check, AlertCircle, Plus, Landmark } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Check, AlertCircle, Plus, Landmark, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea, Select } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { ContentAttributionBox } from "@/components/shared/uploader-avatar";
+import { ImageLinksInput, MAX_IMAGE_LINKS, toImageLinkRows } from "@/components/shared/image-links-input";
+import { DEFAULT_DESTINATION_IMAGE } from "@/lib/destination-images";
 import type { AttractionItem, DestinationItem } from "@/lib/db/mock-data";
 
 type AttractionDraft = {
@@ -21,8 +22,9 @@ type AttractionDraft = {
 };
 
 let draftCounter = 0;
+const newKey = () => `new-${++draftCounter}`;
 const toDraft = (a?: AttractionItem): AttractionDraft => ({
-  key: a?.id ?? `new-${++draftCounter}`,
+  key: a?.id ?? newKey(),
   name: a?.name ?? "",
   category: a?.category ?? "",
   description: a?.description ?? "",
@@ -35,22 +37,15 @@ export function DestinationForm({
   web,
   initialData,
   initialAttractions = [],
-  attribution,
+  uploaderName,
+  readOnly = false,
 }: {
   web: string;
   initialData?: DestinationItem;
   initialAttractions?: AttractionItem[];
-  attribution?: {
-    createdByName: string;
-    createdByAvatar?: string | null;
-    createdAt: string;
-    updatedByName: string;
-    updatedByAvatar?: string | null;
-    updatedAt: string;
-    publishedByName?: string | null;
-    publishedByAvatar?: string | null;
-    publishedAt?: string | null;
-  };
+  uploaderName?: string;
+  /** Content uploaded by someone else: shown, but cannot be changed (the API enforces the same rule). */
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const backHref = `/${web}/dashboard/destinations`;
@@ -66,11 +61,11 @@ export function DestinationForm({
   const [ticketPrice, setTicketPrice] = useState(initialData?.ticketPrice?.toString() || "25000");
   const [openingHours, setOpeningHours] = useState(initialData?.openingHours || "08:00 - 17:00 WIB");
   const [facilities, setFacilities] = useState(initialData?.facilities?.join(", ") || "Parkir, Toilet, Gazebo, Warung");
-  const [mainImage, setMainImage] = useState(
-    initialData?.mainImage || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800"
+  // The first link is the main photo, the rest form the gallery; all of them appear in the slider.
+  const [images, setImages] = useState(() =>
+    toImageLinkRows(initialData ? [initialData.mainImage, ...initialData.gallery] : [DEFAULT_DESTINATION_IMAGE])
   );
   const [whatsappNumber, setWhatsappNumber] = useState(initialData?.whatsappNumber || "081234567890");
-  const [status, setStatus] = useState<DestinationItem["status"]>(initialData?.status || "PUBLISHED");
   const [attractions, setAttractions] = useState<AttractionDraft[]>(() => initialAttractions.map(toDraft));
 
   const updateAttraction = (key: string, field: keyof Omit<AttractionDraft, "key">, value: string) =>
@@ -87,6 +82,7 @@ export function DestinationForm({
     setLoading(true);
 
     try {
+      const imageLinks = images.map((image) => image.url.trim()).filter(Boolean);
       const payload = {
         web,
         name,
@@ -99,9 +95,9 @@ export function DestinationForm({
         ticketPrice: parseFloat(ticketPrice) || 0,
         openingHours,
         facilities: facilities.split(",").map((s) => s.trim()).filter(Boolean),
-        mainImage,
+        mainImage: imageLinks[0] ?? "",
+        gallery: imageLinks.slice(1),
         whatsappNumber,
-        status,
         attractions: attractions.map((a) => ({
           name: a.name,
           category: a.category,
@@ -163,11 +159,11 @@ export function DestinationForm({
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <h1 className="text-xl font-light tracking-tight text-[#0d253d]">
-            {isEdit ? `Edit Destinasi — ${initialData.name}` : "Tambah Destinasi Baru"}
+            {isEdit ? `${readOnly ? "Detail" : "Edit"} Destinasi — ${initialData.name}` : "Tambah Destinasi Baru"}
           </h1>
         </div>
 
-        {isEdit && (
+        {isEdit && !readOnly && (
           <Button
             type="button"
             variant="danger"
@@ -181,19 +177,14 @@ export function DestinationForm({
         )}
       </div>
 
-      {/* Attribution Box in Edit Mode */}
-      {isEdit && attribution && (
-        <ContentAttributionBox
-          createdByName={attribution.createdByName}
-          createdByAvatar={attribution.createdByAvatar}
-          createdAt={attribution.createdAt}
-          updatedByName={attribution.updatedByName}
-          updatedByAvatar={attribution.updatedByAvatar}
-          updatedAt={attribution.updatedAt}
-          publishedByName={attribution.publishedByName}
-          publishedByAvatar={attribution.publishedByAvatar}
-          publishedAt={attribution.publishedAt}
-        />
+      {readOnly && (
+        <div className="p-3 bg-amber-50 text-amber-800 text-xs rounded-xl flex items-center gap-2">
+          <Lock className="h-4 w-4 flex-shrink-0" />
+          <span>
+            Destinasi ini diunggah oleh <strong>{uploaderName ?? "pengguna lain"}</strong>. Anda hanya
+            dapat melihatnya; perubahan dan penghapusan hanya bisa dilakukan oleh pengunggahnya.
+          </span>
+        </div>
       )}
 
       {error && (
@@ -210,7 +201,8 @@ export function DestinationForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6 text-xs">
+      <form onSubmit={handleSubmit} className="text-xs">
+        <fieldset disabled={readOnly} className="space-y-6 min-w-0">
         <Card variant="light" className="p-6 space-y-4">
           <h2 className="text-sm font-medium text-[#0d253d] border-b border-[#e3e8ee] pb-2">
             Informasi Pokok
@@ -435,62 +427,50 @@ export function DestinationForm({
 
         <Card variant="light" className="p-6 space-y-4">
           <h2 className="text-sm font-medium text-[#0d253d] border-b border-[#e3e8ee] pb-2">
-            Media, Kontak WhatsApp & Status Publikasi
+            Media & Kontak WhatsApp
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[#0d253d] font-medium mb-1">URL Foto Utama</label>
-              <Input
-                value={mainImage}
-                onChange={(e) => setMainImage(e.target.value)}
-                placeholder="https://..."
-              />
-              <span className="text-[10px] text-[#64748d] mt-1 block">
-                Gambar resolusi tinggi berorientasi lanskap.
-              </span>
-            </div>
+          <div>
+            <label className="block text-[#0d253d] font-medium mb-1">Foto Destinasi (Slider)</label>
+            <span className="text-[10px] text-[#64748d] mb-2 block">
+              Foto pertama menjadi foto utama di kartu destinasi. Tekan tombol + untuk menambah link gambar lain
+              (maksimal {MAX_IMAGE_LINKS}); semua foto tampil sebagai slider di halaman detail. Link Google Drive bisa
+              dipakai jika akses filenya &quot;Siapa saja yang memiliki link&quot;.
+            </span>
 
-            <div>
-              <label className="block text-[#0d253d] font-medium mb-1">
-                Nomor WhatsApp Pengelola (Untuk Tombol Click-to-Chat)
-              </label>
-              <Input
-                value={whatsappNumber}
-                onChange={(e) => setWhatsappNumber(e.target.value)}
-                placeholder="081234567890"
-              />
-              <span className="text-[10px] text-[#64748d] mt-1 block">
-                Secara otomatis dinormalisasi ke format internasional https://wa.me/62...
-              </span>
-            </div>
+            <ImageLinksInput rows={images} onChange={setImages} firstRequired />
           </div>
 
           <div>
-            <label className="block text-[#0d253d] font-medium mb-1">Status Publikasi</label>
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as DestinationItem["status"])}
-            >
-              <option value="PUBLISHED">Published (Langsung tayang di website publik)</option>
-              <option value="PENDING_REVIEW">Pending Review (Kirim untuk persetujuan admin)</option>
-              <option value="DRAFT">Draft (Disimpan sebagai draf)</option>
-              <option value="ARCHIVED">Archived (Diarsipkan / Tidak ditampilkan)</option>
-            </Select>
+            <label className="block text-[#0d253d] font-medium mb-1">
+              Nomor WhatsApp Pengelola (Untuk Tombol Click-to-Chat)
+            </label>
+            <Input
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="081234567890"
+              className="md:max-w-md"
+            />
+            <span className="text-[10px] text-[#64748d] mt-1 block">
+              Secara otomatis dinormalisasi ke format internasional https://wa.me/62...
+            </span>
           </div>
         </Card>
+        </fieldset>
 
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <Link href={backHref}>
-            <Button type="button" variant="ghost" size="md">
-              Batal
+        {!readOnly && (
+          <div className="flex items-center justify-end gap-3 pt-8">
+            <Link href={backHref}>
+              <Button type="button" variant="ghost" size="md">
+                Batal
+              </Button>
+            </Link>
+            <Button type="submit" variant="primary" size="md" isLoading={loading}>
+              <Save className="h-4 w-4 mr-1.5" />
+              {isEdit ? "Simpan Perubahan Destinasi" : "Terbitkan Destinasi"}
             </Button>
-          </Link>
-          <Button type="submit" variant="primary" size="md" isLoading={loading}>
-            <Save className="h-4 w-4 mr-1.5" />
-            {isEdit ? "Simpan Perubahan Destinasi" : "Terbitkan Destinasi"}
-          </Button>
-        </div>
+          </div>
+        )}
       </form>
     </div>
   );

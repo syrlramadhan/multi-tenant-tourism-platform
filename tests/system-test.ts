@@ -1,12 +1,22 @@
 import assert from "node:assert";
 import bcrypt from "bcryptjs";
 import { db, prisma } from "../lib/db";
-import { authenticate } from "../lib/auth";
+import { authenticate, canEditContent, type SessionPayload } from "../lib/auth";
 import { normalizeWhatsAppNumber, getWhatsAppUrl } from "../lib/utils";
 import { getWebSlugFromTenantId, resolveTenantFromWebParam } from "../lib/tenant/resolver";
 import { parseLecturerInput } from "../lib/lecturer-input";
 import { parseSocialLinks, toSocialUrl } from "../lib/social-links";
 import { parseAttractions } from "../lib/attraction-input";
+import { DEFAULT_DESTINATION_IMAGE, canOptimizeImage, parseDestinationImages, toDirectImageUrl } from "../lib/destination-images";
+import {
+  CONTENT_MODULES,
+  CONTENT_MODULE_KEYS,
+  getContentModule,
+  parseContentInput,
+  toContentFormValues,
+  type ContentModuleKey,
+} from "../lib/content-modules";
+import { CONTENT_STORES } from "../lib/content-module-db";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -18,6 +28,7 @@ const cleanupIds = {
   logIds: [] as string[],
   logEntityIds: [] as string[],
   lecturerIds: [] as string[],
+  contentItems: [] as { key: ContentModuleKey; id: string }[],
 };
 
 async function cleanup() {
@@ -27,6 +38,16 @@ async function cleanup() {
   await prisma.lecturer.deleteMany({ where: { id: { in: cleanupIds.lecturerIds } } });
   await prisma.contentApproval.deleteMany({ where: { id: { in: cleanupIds.approvalIds } } });
   await prisma.destination.deleteMany({ where: { id: { in: cleanupIds.destinationIds } } });
+  const contentIds = (key: ContentModuleKey) => ({
+    where: { id: { in: cleanupIds.contentItems.filter((item) => item.key === key).map((item) => item.id) } },
+  });
+  await prisma.accommodation.deleteMany(contentIds("accommodations"));
+  await prisma.culinary.deleteMany(contentIds("culinary"));
+  await prisma.vehicle.deleteMany(contentIds("vehicles"));
+  await prisma.fashion.deleteMany(contentIds("fashion"));
+  await prisma.tourGuide.deleteMany(contentIds("tour-guides"));
+  await prisma.grocery.deleteMany(contentIds("groceries"));
+  await prisma.documentation.deleteMany(contentIds("documentations"));
   await prisma.user.deleteMany({ where: { id: { in: cleanupIds.userIds } } });
   await prisma.tenant.deleteMany({ where: { id: { in: cleanupIds.tenantIds } } });
 }
@@ -530,6 +551,158 @@ async function runTestSuite() {
     assert.strictEqual((await db.getAttractions(destination.id)).length, 2);
     await db.updateDestination(destination.id, {}, "user-admin-a", [data![1]]);
     assert.deepStrictEqual((await db.getAttractions(destination.id)).map((a) => a.name), ["Air Terjun Uji"]);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 15. Destination photo slider: main photo + gallery links
+  // ---------------------------------------------------------------------------
+  test("15. Foto Destinasi: validasi link gambar slider", () => {
+    const ok = parseDestinationImages(" https://example.com/a.jpg ", ["/images/seed/pulau-1.webp", "", "https://example.com/b.jpg"]);
+    assert.deepStrictEqual(ok.data, {
+      mainImage: "https://example.com/a.jpg",
+      gallery: ["/images/seed/pulau-1.webp", "https://example.com/b.jpg"],
+    });
+    assert.ok(parseDestinationImages("http://example.com/a.jpg", []).error);
+    assert.ok(parseDestinationImages("https://example.com/a.jpg", ["//evil.example/x.jpg"]).error);
+    assert.ok(parseDestinationImages("", Array(11).fill("/images/seed/pulau-1.webp")).error);
+    assert.strictEqual(parseDestinationImages("", []).data?.mainImage, DEFAULT_DESTINATION_IMAGE);
+
+    assert.strictEqual(canOptimizeImage("https://images.unsplash.com/photo-1?w=800"), true);
+    assert.strictEqual(canOptimizeImage("/images/seed/pulau-1.webp"), true);
+    assert.strictEqual(canOptimizeImage("https://example.com/a.jpg"), false);
+
+    // Google Drive share links become direct image links (the preview page is HTML, not an image).
+    const driveImage = "https://lh3.googleusercontent.com/d/1AbCdEfGhIjK-lmno_PQ";
+    assert.strictEqual(toDirectImageUrl("https://drive.google.com/file/d/1AbCdEfGhIjK-lmno_PQ/view?usp=sharing"), driveImage);
+    assert.strictEqual(toDirectImageUrl("https://drive.google.com/open?id=1AbCdEfGhIjK-lmno_PQ"), driveImage);
+    assert.strictEqual(toDirectImageUrl("https://drive.google.com/uc?export=view&id=1AbCdEfGhIjK-lmno_PQ"), driveImage);
+    assert.strictEqual(toDirectImageUrl("https://example.com/drive.google.com/file/d/x"), "https://example.com/drive.google.com/file/d/x");
+    assert.deepStrictEqual(
+      parseDestinationImages("https://drive.google.com/file/d/1AbCdEfGhIjK-lmno_PQ/view?pli=1", []).data?.mainImage,
+      driveImage
+    );
+    assert.strictEqual(
+      parseAttractions([{ name: "A", image: "https://drive.google.com/file/d/1AbCdEfGhIjK-lmno_PQ/view" }]).data?.[0].image,
+      driveImage
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // 16. Content ownership: only the uploader edits/deletes, everyone else only views
+  // ---------------------------------------------------------------------------
+  test("16. Kepemilikan Konten: hanya pengunggah yang bisa mengedit", () => {
+    const member = (userId: string, role: "WEBSITE_ADMIN" | "CONTENT_MANAGER", tenantId = "tenant-a"): SessionPayload => ({
+      userId,
+      email: `${userId}@test`,
+      name: userId,
+      isSuperadmin: false,
+      tenantMemberships: [{ tenantId, role }],
+    });
+    const byAhmad = { tenantId: "tenant-a", createdById: "user-author-a" };
+
+    assert.strictEqual(canEditContent(member("user-author-a", "CONTENT_MANAGER"), byAhmad), true);
+    assert.strictEqual(canEditContent(member("user-other-a", "CONTENT_MANAGER"), byAhmad), false);
+    assert.strictEqual(canEditContent(member("user-admin-a", "WEBSITE_ADMIN"), byAhmad), false);
+    // Same user id but no membership in the content's website.
+    assert.strictEqual(canEditContent(member("user-author-a", "CONTENT_MANAGER", "tenant-b"), byAhmad), false);
+    assert.strictEqual(
+      canEditContent({ ...member("user-superadmin", "WEBSITE_ADMIN"), isSuperadmin: true, tenantMemberships: [] }, byAhmad),
+      true
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // 17. Content modules other than destinations: one form definition, validated on the server
+  // ---------------------------------------------------------------------------
+  await testAsync("17. Modul Konten: validasi form, tambah, edit & hapus", async () => {
+    const accommodation = CONTENT_MODULES.accommodations;
+    const accommodationBody = { name: " Resor Uji ", accommodationType: "Resor", description: "Uji" };
+    assert.ok(parseContentInput(accommodation, { name: "Resor Uji", accommodationType: "Resor" }).error);
+    const parsed = parseContentInput(accommodation, {
+      ...accommodationBody,
+      facilities: "Wi-Fi, , Kolam Renang",
+      images: ["https://drive.google.com/file/d/1AbCdEfGhIjK-lmno_PQ/view", ""],
+      whatsappNumber: "0812-3456-7890",
+    });
+    assert.strictEqual(parsed.data?.name, "Resor Uji");
+    assert.deepStrictEqual(parsed.data?.facilities, ["Wi-Fi", "Kolam Renang"]);
+    assert.deepStrictEqual(parsed.data?.images, ["https://lh3.googleusercontent.com/d/1AbCdEfGhIjK-lmno_PQ"]);
+    assert.strictEqual(parsed.data?.priceRange, "");
+    assert.ok(parseContentInput(accommodation, { ...accommodationBody, whatsappNumber: "<b>0812</b>" }).error);
+    assert.ok(parseContentInput(accommodation, { ...accommodationBody, images: ["javascript:alert(1)"] }).error);
+    assert.ok(parseContentInput(accommodation, { ...accommodationBody, name: { $ne: "" } }).error);
+
+    const vehicles = CONTENT_MODULES.vehicles;
+    const vehicleBody = { serviceName: "Sewa Uji", vehicleType: "Mobil", description: "Uji", rentalPrice: "350000", capacity: "7" };
+    assert.strictEqual(parseContentInput(vehicles, vehicleBody).data?.capacity, 7);
+    assert.ok(parseContentInput(vehicles, { ...vehicleBody, capacity: "2.5" }).error);
+    assert.ok(parseContentInput(vehicles, { ...vehicleBody, rentalPrice: "-1" }).error);
+
+    const docs = CONTENT_MODULES.documentations;
+    const docBody = { title: "Dok Uji", documentationType: "Foto", description: "Uji", mediaUrl: "/images/seed/perahu-1.webp" };
+    assert.strictEqual(parseContentInput(docs, { ...docBody, eventDate: "2026-11-10" }).data?.eventDate, "2026-11-10");
+    assert.ok(parseContentInput(docs, { ...docBody, eventDate: "10/11/2026" }).error);
+    assert.ok(parseContentInput(docs, { ...docBody, socialMediaLink: "/\\evil.example" }).error);
+    assert.strictEqual(getContentModule("constructor"), undefined);
+
+    // Every module can be added, opened in the form, edited and deleted through its store.
+    for (const key of CONTENT_MODULE_KEYS) {
+      const contentModule = CONTENT_MODULES[key];
+      const body: Record<string, string> = {};
+      for (const field of contentModule.fields) {
+        if (!field.required) continue;
+        body[field.key] =
+          field.type === "number" || field.type === "integer"
+            ? "1"
+            : field.type === "link"
+              ? "/images/seed/perahu-1.webp"
+              : `Uji ${key} ${runId}`;
+      }
+      const { data, error } = parseContentInput(contentModule, body);
+      assert.ok(data, `${key}: ${error}`);
+
+      const store = CONTENT_STORES[key];
+      const created = await store.create(
+        {
+          ...data,
+          ...(contentModule.hasSlug && { slug: `uji-${key}-${runId}` }),
+          tenantId: "tenant-a",
+          status: "PUBLISHED",
+        },
+        "user-author-a"
+      );
+      cleanupIds.contentItems.push({ key, id: created.id });
+
+      const values = toContentFormValues(contentModule, created);
+      assert.strictEqual(values[contentModule.titleField], `Uji ${key} ${runId}`);
+
+      const edited = parseContentInput(contentModule, { ...values, [contentModule.titleField]: `Diubah ${runId}` });
+      assert.ok(edited.data, `${key}: ${edited.error}`);
+      const updated = await store.update(created.id, { ...edited.data, status: "PUBLISHED" }, "user-admin-a");
+      assert.strictEqual(toContentFormValues(contentModule, updated!)[contentModule.titleField], `Diubah ${runId}`);
+      assert.strictEqual(updated!.createdById, "user-author-a");
+      assert.strictEqual(updated!.updatedById, "user-admin-a");
+
+      assert.strictEqual(await store.remove(created.id), true);
+      assert.strictEqual(await store.getById(created.id), null);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 18. Dashboard list tabs: own uploads vs. uploads by others
+  // ---------------------------------------------------------------------------
+  await testAsync("18. Tab Unggahan: unggahan sendiri vs. unggahan orang lain", async () => {
+    const counts = await db.countUploads("destinations", "tenant-a", "user-author-a");
+    const all = await db.getDestinationsPage({ tenantId: "tenant-a", page: 1, pageSize: 1 });
+    assert.ok(counts.mine > 0 && counts.others > 0);
+    assert.strictEqual(counts.mine + counts.others, all.total);
+
+    const mine = await db.getDestinationsPage({ tenantId: "tenant-a", createdBy: "user-author-a", page: 1, pageSize: 100 });
+    const others = await db.getDestinationsPage({ tenantId: "tenant-a", notCreatedBy: "user-author-a", page: 1, pageSize: 100 });
+    assert.strictEqual(mine.total, counts.mine);
+    assert.strictEqual(others.total, counts.others);
+    assert.ok(mine.items.every((d) => d.createdById === "user-author-a"));
+    assert.ok(others.items.every((d) => d.createdById !== "user-author-a"));
   });
 
   console.log("\n==========================================================");

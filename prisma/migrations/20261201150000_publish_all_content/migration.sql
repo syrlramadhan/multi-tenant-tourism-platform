@@ -1,0 +1,9 @@
+-- Uploads no longer go through review: all existing content is published, credited to its uploader.
+UPDATE "destinations" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "accommodations" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "culinary" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "vehicles" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "fashion" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "tour_guides" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "groceries" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;
+UPDATE "documentations" SET "status" = 'PUBLISHED', "published_at" = COALESCE("published_at", "updated_at"), "published_by" = COALESCE("published_by", "created_by") WHERE "status" <> 'PUBLISHED' AND "deleted_at" IS NULL;

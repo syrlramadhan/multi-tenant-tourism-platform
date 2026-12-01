@@ -3,16 +3,15 @@ import Link from "next/link";
 import {
   Compass,
   FileCheck,
-  Clock,
   Users,
   Plus,
   ArrowRight,
 } from "lucide-react";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { canEditContent, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
 
 export default async function CMSDashboardOverview({
@@ -27,6 +26,7 @@ export default async function CMSDashboardOverview({
   const stats = await db.getTenantStats(tenant.id);
   const destinations = await db.getDestinations({ tenantId: tenant.id });
   const users = await db.getUsers(tenant.id);
+  const session = await getCurrentUser();
 
   // Map user ID to user details for uploader identity
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -61,7 +61,7 @@ export default async function CMSDashboardOverview({
       </div>
 
       {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card variant="light" className="p-4 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#64748d] font-medium">Destinasi Terdaftar</span>
@@ -71,7 +71,7 @@ export default async function CMSDashboardOverview({
           </div>
           <div className="display-md text-[#0d253d] tnum font-light">{stats.countsByModule.destinations}</div>
           <span className="text-[11px] text-[#64748d] block">
-            {destinations.filter((d) => d.status === "PUBLISHED").length} telah tayang di publik
+            Langsung tayang di website publik
           </span>
         </Card>
 
@@ -91,19 +91,6 @@ export default async function CMSDashboardOverview({
           </div>
           <span className="text-[10px] text-[#64748d] block">
             Kuota server-enforced: maks 30 akun
-          </span>
-        </Card>
-
-        <Card variant="light" className="p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-[#64748d] font-medium">Menunggu Persetujuan</span>
-            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
-              <Clock className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="display-md text-[#0d253d] tnum font-light">{stats.pendingCount}</div>
-          <span className="text-[11px] text-[#64748d] block">
-            {tenant.settings.approvalActive ? "Workflow aktif" : "Workflow approval nonaktif"}
           </span>
         </Card>
 
@@ -146,7 +133,6 @@ export default async function CMSDashboardOverview({
                 <th className="py-3 px-4">Nama Destinasi</th>
                 <th className="py-3 px-4">Kategori</th>
                 <th className="py-3 px-4">Harga Tiket</th>
-                <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Pengunggah (Uploader)</th>
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
@@ -171,10 +157,6 @@ export default async function CMSDashboardOverview({
                       Rp {item.ticketPrice.toLocaleString("id-ID")}
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <StatusBadge status={item.status} />
-                    </td>
-
                     {/* Uploader Attribution Column */}
                     <td className="py-3.5 px-4">
                       <UploaderAvatar
@@ -189,7 +171,7 @@ export default async function CMSDashboardOverview({
                     <td className="py-3.5 px-4 text-right">
                       <Link href={`/${web}/dashboard/destinations/${item.id}`}>
                         <Button variant="secondary" size="sm" className="h-7 text-xs">
-                          Edit
+                          {session && canEditContent(session, item) ? "Edit" : "Lihat"}
                         </Button>
                       </Link>
                     </td>

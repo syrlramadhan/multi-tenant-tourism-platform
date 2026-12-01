@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { db, type ContentOverviewItem } from "@/lib/db";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
 import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
 
@@ -53,7 +52,6 @@ export default async function SuperadminContentsPage({ searchParams }: { searchP
               <th className="py-3 px-4">Website (Tenant)</th>
               <th className="py-3 px-4">Modul</th>
               <th className="py-3 px-4">Diunggah Oleh</th>
-              <th className="py-3 px-4">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e3e8ee]">
@@ -83,9 +81,6 @@ export default async function SuperadminContentsPage({ searchParams }: { searchP
                       timestamp={c.createdAt}
                       compact
                     />
-                  </td>
-                  <td className="py-3 px-4">
-                    <StatusBadge status={c.status} />
                   </td>
                 </tr>
               );

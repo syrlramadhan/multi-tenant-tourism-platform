@@ -19,7 +19,7 @@ export default async function CMSSettingsPage({
             Konfigurasi Website — {tenant.name}
           </h1>
           <p className="text-xs text-[#64748d]">
-            Atur identitas website, slogan hero, kontak WhatsApp resmi, dan alur persetujuan konten.
+            Atur identitas website, slogan hero, dan kontak WhatsApp resmi.
           </p>
         </div>
       </div>

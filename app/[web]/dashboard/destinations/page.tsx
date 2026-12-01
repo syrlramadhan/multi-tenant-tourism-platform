@@ -1,14 +1,15 @@
 import React from "react";
 import Link from "next/link";
-import { Plus, Compass, Eye, Edit } from "lucide-react";
+import { Plus, Compass, Eye, Edit, ExternalLink } from "lucide-react";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { canEditContent } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
-import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
-import { formatRupiah } from "@/lib/utils";
+import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, type PageSearchParams } from "@/components/ui/pagination";
+import { formatIndonesianDate, formatRupiah } from "@/lib/utils";
+import { UploadTabs, emptyUploadsText, uploadListRequest, uploadTabHref } from "../content-pages";
 
 export default async function CMSDestinationsPage({
   params,
@@ -34,9 +35,11 @@ export default async function CMSDestinationsPage({
     );
   }
 
-  const [result, users] = await Promise.all([
-    db.getDestinationsPage({ tenantId: tenant.id, page: await requestedPage(searchParams), pageSize: DEFAULT_PAGE_SIZE }),
+  const { session, tab, page, uploadFilter } = await uploadListRequest(web, searchParams);
+  const [result, users, counts] = await Promise.all([
+    db.getDestinationsPage({ tenantId: tenant.id, ...uploadFilter, page, pageSize: DEFAULT_PAGE_SIZE }),
     db.getUsers(tenant.id),
+    db.countUploads("destinations", tenant.id, session.userId),
   ]);
   const destinations = result.items;
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -62,6 +65,7 @@ export default async function CMSDestinationsPage({
       </div>
 
       <Card variant="light" className="p-0 overflow-hidden">
+        <UploadTabs basePath={`/${web}/dashboard/destinations`} active={tab} counts={counts} />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
@@ -72,21 +76,19 @@ export default async function CMSDestinationsPage({
                 <th className="py-3 px-4">Diunggah Oleh</th>
                 <th className="py-3 px-4">Terakhir Diperbarui</th>
                 <th className="py-3 px-4">Harga Tiket</th>
-                <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e3e8ee]">
               {destinations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#64748d]">
-                    Belum ada destinasi wisata yang diunggah.
+                  <td colSpan={7} className="py-8 text-center text-[#64748d]">
+                    {emptyUploadsText(tab, "destinasi wisata")}
                   </td>
                 </tr>
               ) : (
                 destinations.map((d) => {
                   const author = userMap.get(d.createdById);
-                  const updater = userMap.get(d.updatedById);
 
                   return (
                     <tr key={d.id} className="hover:bg-[#f6f9fc]/50 transition-colors">
@@ -112,37 +114,38 @@ export default async function CMSDestinationsPage({
                           compact
                         />
                       </td>
-                      <td className="py-3 px-4">
-                        <UploaderAvatar
-                          name={updater?.name || author?.name || "Pengguna"}
-                          avatarUrl={updater?.avatarUrl || author?.avatarUrl}
-                          timestamp={d.updatedAt}
-                          actionText=""
-                          compact
-                        />
+                      <td className="py-3 px-4 text-[#0d253d] whitespace-nowrap">
+                        {formatIndonesianDate(d.updatedAt)}
                       </td>
                       <td className="py-3 px-4 tnum font-medium text-[#0d253d]">
                         {formatRupiah(d.ticketPrice)}
                       </td>
-                      <td className="py-3 px-4">
-                        <StatusBadge status={d.status} />
-                      </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Link
-                            href={`/${web}/dashboard/destinations/${d.id}`}
-                            className="p-1.5 rounded hover:bg-white text-[#533afd] transition-colors"
-                            title="Edit & Detail"
-                          >
-                            <Edit className="h-3.5 w-3.5" />
-                          </Link>
+                          {canEditContent(session, d) ? (
+                            <Link
+                              href={`/${web}/dashboard/destinations/${d.id}`}
+                              className="p-1.5 rounded hover:bg-white text-[#533afd] transition-colors"
+                              title="Edit Destinasi"
+                            >
+                              <Edit className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <Link
+                              href={`/${web}/dashboard/destinations/${d.id}`}
+                              className="p-1.5 rounded hover:bg-white text-[#64748d] hover:text-[#0d253d] transition-colors"
+                              title={`Lihat Detail (hanya ${author?.name ?? "pengunggah"} yang dapat mengedit)`}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </Link>
+                          )}
                           <Link
                             href={`/${web}/destinasi/${d.slug}`}
                             target="_blank"
                             className="p-1.5 rounded hover:bg-white text-[#64748d] hover:text-[#0d253d] transition-colors"
                             title="Lihat Halaman Publik"
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
                         </div>
                       </td>
@@ -160,7 +163,7 @@ export default async function CMSDestinationsPage({
         pageSize={DEFAULT_PAGE_SIZE}
         total={result.total}
         noun="destinasi"
-        hrefForPage={pageHref(`/${web}/dashboard/destinations`)}
+        hrefForPage={pageHref(uploadTabHref(`/${web}/dashboard/destinations`, tab))}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import React from "react";
 import Image from "next/image";
 import { formatIndonesianDateTime, formatIndonesianDate } from "@/lib/utils";
+import { canOptimizeImage } from "@/lib/destination-images";
 
 export interface UploaderInfoProps {
   name: string;
@@ -37,6 +38,7 @@ export function UploaderAvatar({
             fill
             className="object-cover"
             sizes="32px"
+            unoptimized={!canOptimizeImage(avatarUrl)}
           />
         ) : (
           <span>{initials}</span>
@@ -56,76 +58,6 @@ export function UploaderAvatar({
               </>
             )}
           </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function ContentAttributionBox({
-  createdByName,
-  createdByAvatar,
-  createdAt,
-  updatedByName,
-  updatedByAvatar,
-  updatedAt,
-  publishedByName,
-  publishedByAvatar,
-  publishedAt,
-}: {
-  createdByName: string;
-  createdByAvatar?: string | null;
-  createdAt: string;
-  updatedByName: string;
-  updatedByAvatar?: string | null;
-  updatedAt: string;
-  publishedByName?: string | null;
-  publishedByAvatar?: string | null;
-  publishedAt?: string | null;
-}) {
-  return (
-    <div className="rounded-xl border border-[#e3e8ee] bg-[#f6f9fc] p-4 text-xs space-y-3">
-      <div className="flex items-center justify-between pb-2 border-b border-[#e3e8ee]/80 font-medium text-[#0d253d]">
-        <span>INFORMASI KEPEMILIKAN & ATRIBUSI KONTEN</span>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-        <div>
-          <span className="text-[10px] text-[#64748d] uppercase tracking-wider block mb-1">
-            Dibuat Oleh
-          </span>
-          <UploaderAvatar
-            name={createdByName}
-            avatarUrl={createdByAvatar}
-            timestamp={createdAt}
-            actionText=""
-          />
-        </div>
-
-        <div>
-          <span className="text-[10px] text-[#64748d] uppercase tracking-wider block mb-1">
-            Terakhir Diedit Oleh
-          </span>
-          <UploaderAvatar
-            name={updatedByName}
-            avatarUrl={updatedByAvatar}
-            timestamp={updatedAt}
-            actionText=""
-          />
-        </div>
-
-        {publishedByName && (
-          <div>
-            <span className="text-[10px] text-[#64748d] uppercase tracking-wider block mb-1">
-              Dipublikasikan Oleh
-            </span>
-            <UploaderAvatar
-              name={publishedByName}
-              avatarUrl={publishedByAvatar}
-              timestamp={publishedAt || undefined}
-              actionText=""
-            />
-          </div>
         )}
       </div>
     </div>

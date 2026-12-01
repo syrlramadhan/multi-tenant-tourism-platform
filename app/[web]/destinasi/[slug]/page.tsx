@@ -13,15 +13,16 @@ import {
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
-import { ContentAttributionBox } from "@/components/shared/uploader-avatar";
+import { ImageSlider } from "@/components/shared/image-slider";
+import { canOptimizeImage } from "@/lib/destination-images";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   formatRupiah,
   formatIndonesianDate,
-  formatIndonesianDateTime,
 } from "@/lib/utils";
+import { SiteFooter } from "../../site-footer";
 
 export default async function ScopedDestinationDetailPage({
   params,
@@ -42,20 +43,10 @@ export default async function ScopedDestinationDetailPage({
   }
   const attractions = await db.getAttractions(destination.id);
 
-  // Retrieve user map for attribution
+  // Uploader shown under the title, and on related cards
   const allUsers = await db.getUsers();
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
-
   const creator = userMap.get(destination.createdById);
-  const updater = destination.updatedById ? userMap.get(destination.updatedById) : null;
-  const reviewer = destination.publishedById ? userMap.get(destination.publishedById) : null;
-
-  const creatorMembership = creator?.tenantMemberships.find((m) => m.tenantId === tenant.id);
-  const creatorRole = creator?.isSuperadmin
-    ? "Superadmin Global"
-    : creatorMembership?.role === "WEBSITE_ADMIN"
-    ? "Website Administrator"
-    : "Content Manager";
 
   // Related destinations
   const allDestinations = await db.getDestinations({
@@ -68,21 +59,22 @@ export default async function ScopedDestinationDetailPage({
 
   return (
     <div className="min-h-screen bg-white text-[#0d253d] font-sans flex flex-col">
-      {/* Detail Page Hero Header */}
-      <div className="bg-[#f6f9fc] border-b border-[#e3e8ee] py-5 px-6">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+      {/* Detail Page Header (stays at the top while scrolling) */}
+      <div className="sticky top-0 z-50 h-14 px-6 flex items-center bg-white/85 backdrop-blur-md border-b border-[#e3e8ee]">
+        <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
           <Link
             href={`/${web}`}
-            className="inline-flex items-center gap-1.5 text-xs text-[#533afd] hover:underline font-medium"
+            className="inline-flex items-center gap-1.5 text-xs text-[#533afd] hover:underline font-medium min-w-0"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Beranda {tenant.name}</span>
+            <ArrowLeft className="h-4 w-4 flex-shrink-0" />
+            <span className="truncate">Kembali ke Beranda {tenant.name}</span>
           </Link>
 
           <WhatsAppButton
             phone={destination.whatsappNumber}
-            label="Tanya Pengelola via WhatsApp"
+            label="Tanya via WhatsApp"
             size="sm"
+            className="flex-shrink-0"
             message={`Halo, saya ingin menanyakan tentang destinasi: ${destination.name}`}
           />
         </div>
@@ -135,38 +127,12 @@ export default async function ScopedDestinationDetailPage({
           </div>
         </div>
 
-        {/* Main Photo & Gallery */}
-        <div className="space-y-4">
-          <div className="relative aspect-[16/9] md:aspect-[21/9] rounded-2xl overflow-hidden bg-[#e3e8ee] shadow-[0_8px_24px_rgba(0,55,112,0.08)]">
-            <Image
-              src={destination.mainImage}
-              alt={destination.name}
-              fill
-              priority
-              className="object-cover"
-              sizes="100vw"
-            />
-          </div>
-
-          {destination.gallery && destination.gallery.length > 0 && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {destination.gallery.map((img, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-[4/3] rounded-xl overflow-hidden bg-[#e3e8ee]"
-                >
-                  <Image
-                    src={img}
-                    alt={`${destination.name} galeri ${idx + 1}`}
-                    fill
-                    className="object-cover hover:scale-105 transition-transform"
-                    sizes="25vw"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Main Photo Slider (main photo first, then the gallery) */}
+        <ImageSlider
+          images={[destination.mainImage, ...destination.gallery]}
+          alt={destination.name}
+          className="aspect-[16/9] md:aspect-[21/9] rounded-2xl shadow-[0_8px_24px_rgba(0,55,112,0.08)]"
+        />
 
         {/* Content Details Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -179,7 +145,7 @@ export default async function ScopedDestinationDetailPage({
             </div>
 
             {attractions.length > 0 && (
-              <div id="dtw" className="space-y-4">
+              <div id="dtw" className="space-y-4 scroll-mt-20">
                 <div className="border-b border-[#e3e8ee] pb-2">
                   <h2 className="text-lg font-medium text-[#0d253d] flex items-center gap-2">
                     <Landmark className="h-5 w-5 text-[#533afd]" />
@@ -249,91 +215,60 @@ export default async function ScopedDestinationDetailPage({
                 ))}
               </div>
             </div>
-
-            {/* Full Content Attribution Box */}
-            <div className="pt-4">
-              <ContentAttributionBox
-                createdByName={creator?.name || "Staf Pengelola"}
-                createdByAvatar={creator?.avatarUrl}
-                createdAt={destination.createdAt}
-                updatedByName={updater?.name || creator?.name || "Staf Pengelola"}
-                updatedByAvatar={updater?.avatarUrl || creator?.avatarUrl}
-                updatedAt={destination.updatedAt}
-                publishedByName={reviewer?.name || "Superadmin Tourism"}
-                publishedByAvatar={reviewer?.avatarUrl}
-                publishedAt={destination.publishedAt || destination.createdAt}
-              />
-            </div>
           </div>
 
-          {/* Sticky Booking / WhatsApp CTA & Uploader Sidebar */}
+          {/* Sticky Ticket & WhatsApp CTA */}
           <div className="lg:col-span-4 space-y-4">
             <Card variant="light" className="p-6 sticky top-20 space-y-5 border-[#e3e8ee] shadow-md">
               <div>
                 <span className="text-[10px] text-[#64748d] uppercase tracking-wider block">
-                  Tiket Masuk
+                  Tiket Masuk Kawasan
                 </span>
-                <span className="text-2xl font-light text-[#0d253d] tnum">
-                  {formatRupiah(destination.ticketPrice)}
-                </span>
-                <span className="text-xs text-[#64748d] block mt-0.5">
-                  Termasuk akses fasilitas dasar & asuransi wisata
-                </span>
-              </div>
-
-              <div className="space-y-2 text-xs text-[#273951] pt-3 border-t border-[#e3e8ee]">
-                <div className="flex justify-between py-1">
-                  <span className="text-[#64748d]">Jam Buka</span>
-                  <span className="font-medium">{destination.openingHours}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-[#64748d]">Lokasi</span>
-                  <span className="font-medium">{destination.city}</span>
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="text-2xl font-light text-[#0d253d] tnum">
+                    {destination.ticketPrice > 0 ? formatRupiah(destination.ticketPrice) : "Gratis"}
+                  </span>
+                  {destination.ticketPrice > 0 && <span className="text-xs text-[#64748d]">/ orang</span>}
                 </div>
               </div>
 
-              <div className="pt-2 space-y-2">
-                <WhatsAppButton
-                  phone={destination.whatsappNumber}
-                  size="lg"
-                  className="w-full"
-                  label="Hubungi Pengelola via WhatsApp"
-                  message={`Halo, saya ingin menanyakan informasi pemesanan tiket untuk: ${destination.name}`}
-                />
-              </div>
-
-              {/* Uploader Card in Sidebar */}
-              <div className="pt-4 border-t border-[#e3e8ee] space-y-2.5">
-                <span className="text-[10px] text-[#64748d] uppercase tracking-wider block font-semibold">
-                  Pengunggah Konten Terdaftar
-                </span>
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-[#f6f9fc] border border-[#e3e8ee]">
-                  <div className="relative w-10 h-10 rounded-full overflow-hidden bg-[#e3e8ee] border border-white shadow-xs flex items-center justify-center text-xs font-semibold text-[#1c1e54] flex-shrink-0">
-                    {creator?.avatarUrl ? (
-                      <Image
-                        src={creator.avatarUrl}
-                        alt={creator.name}
-                        fill
-                        className="object-cover"
-                        sizes="40px"
-                      />
-                    ) : (
-                      <span>{creator?.name ? creator.name.slice(0, 2).toUpperCase() : "ST"}</span>
-                    )}
+              <dl className="space-y-2.5 text-xs pt-4 border-t border-[#e3e8ee]">
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="flex items-center gap-1.5 text-[#64748d] whitespace-nowrap">
+                    <Clock className="h-3.5 w-3.5 text-[#533afd]" />
+                    Jam Buka
+                  </dt>
+                  <dd className="font-medium text-[#0d253d] text-right">{destination.openingHours}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="flex items-center gap-1.5 text-[#64748d] whitespace-nowrap">
+                    <MapPin className="h-3.5 w-3.5 text-[#533afd]" />
+                    Lokasi
+                  </dt>
+                  <dd className="font-medium text-[#0d253d] text-right">{destination.city}</dd>
+                </div>
+                {attractions.length > 0 && (
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="flex items-center gap-1.5 text-[#64748d] whitespace-nowrap">
+                      <Landmark className="h-3.5 w-3.5 text-[#533afd]" />
+                      Daya Tarik Wisata
+                    </dt>
+                    <dd className="text-right">
+                      <a href="#dtw" className="font-medium text-[#533afd] hover:underline">
+                        {attractions.length} DTW
+                      </a>
+                    </dd>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-xs font-medium text-[#0d253d] block truncate">
-                      {creator?.name || "Staf Pengelola"}
-                    </span>
-                    <span className="text-[10px] text-[#533afd] font-semibold block">
-                      {creatorRole}
-                    </span>
-                    <span className="text-[10px] text-[#64748d] block font-light">
-                      {formatIndonesianDateTime(destination.createdAt)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                )}
+              </dl>
+
+              <WhatsAppButton
+                phone={destination.whatsappNumber}
+                size="md"
+                className="w-full"
+                label="Hubungi via WhatsApp"
+                message={`Halo, saya ingin menanyakan informasi pemesanan tiket untuk: ${destination.name}`}
+              />
             </Card>
           </div>
         </div>
@@ -360,6 +295,7 @@ export default async function ScopedDestinationDetailPage({
                           src={d.mainImage}
                           alt={d.name}
                           fill
+                          unoptimized={!canOptimizeImage(d.mainImage)}
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>
@@ -405,6 +341,8 @@ export default async function ScopedDestinationDetailPage({
           </div>
         )}
       </main>
+
+      <SiteFooter tenant={tenant} linkBase={`/${web}`} />
     </div>
   );
 }

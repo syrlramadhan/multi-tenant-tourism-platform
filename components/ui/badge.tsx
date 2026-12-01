@@ -34,20 +34,3 @@ export function Badge({
     </span>
   );
 }
-
-export function StatusBadge({ status }: { status: "PUBLISHED" | "DRAFT" | "PENDING_REVIEW" | "ARCHIVED" | "ACTIVE" | "INACTIVE" }) {
-  switch (status) {
-    case "PUBLISHED":
-    case "ACTIVE":
-      return <Badge variant="success">Published</Badge>;
-    case "PENDING_REVIEW":
-      return <Badge variant="warning">Pending Review</Badge>;
-    case "DRAFT":
-      return <Badge variant="neutral">Draft</Badge>;
-    case "ARCHIVED":
-    case "INACTIVE":
-      return <Badge variant="danger">Inactive</Badge>;
-    default:
-      return <Badge variant="neutral">{status}</Badge>;
-  }
-}

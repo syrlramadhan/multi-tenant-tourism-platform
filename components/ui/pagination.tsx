@@ -16,7 +16,7 @@ export type PageSearchParams = Promise<{ [key: string]: string | string[] | unde
 
 // Single-list pages keep the page number in ?halaman=N (page 1 has no parameter).
 export const pageHref = (basePath: string) => (page: number) =>
-  page > 1 ? `${basePath}?halaman=${page}` : basePath;
+  page > 1 ? `${basePath}${basePath.includes("?") ? "&" : "?"}halaman=${page}` : basePath;
 
 export const requestedPage = async (searchParams: PageSearchParams) => Number((await searchParams).halaman);
 

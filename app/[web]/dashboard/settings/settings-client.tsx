@@ -17,7 +17,6 @@ export function SettingsClient({ tenant }: { tenant: TenantData }) {
   const [contactPhone, setContactPhone] = useState(tenant.settings.contactPhone);
   const [contactEmail, setContactEmail] = useState(tenant.settings.contactEmail);
   const [contactAddress, setContactAddress] = useState(tenant.settings.contactAddress);
-  const [approvalActive, setApprovalActive] = useState(tenant.settings.approvalActive);
 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -42,7 +41,6 @@ export function SettingsClient({ tenant }: { tenant: TenantData }) {
           contactPhone,
           contactEmail,
           contactAddress,
-          approvalActive,
         }),
       });
 
@@ -148,27 +146,6 @@ export function SettingsClient({ tenant }: { tenant: TenantData }) {
             onChange={(e) => setContactAddress(e.target.value)}
           />
         </div>
-      </Card>
-
-      <Card variant="light" className="p-6 space-y-3">
-        <h2 className="text-sm font-medium text-[#0d253d] border-b border-[#e3e8ee] pb-2">
-          Kebijakan Persetujuan Konten (Approval Workflow)
-        </h2>
-
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={approvalActive}
-            onChange={(e) => setApprovalActive(e.target.checked)}
-            className="rounded text-[#533afd] focus:ring-[#533afd]"
-          />
-          <span className="font-medium text-[#0d253d]">
-            Wajibkan Peninjauan & Persetujuan Admin sebelum Konten Terpublikasi
-          </span>
-        </label>
-        <p className="text-[11px] text-[#64748d] pl-6">
-          Jika diaktifkan, konten yang dibuat oleh Content Manager akan berstatus PENDING_REVIEW dan harus disetujui terlebih dahulu oleh Admin Website sebelum tampil di halaman publik.
-        </p>
       </Card>
 
       <div className="flex justify-end pt-2">

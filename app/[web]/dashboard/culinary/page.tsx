@@ -1,11 +1,21 @@
 import React from "react";
+import Link from "next/link";
 import { UtensilsCrossed } from "lucide-react";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { canEditContent } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
-import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
+import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, type PageSearchParams } from "@/components/ui/pagination";
+import { formatIndonesianDate } from "@/lib/utils";
+import {
+  AddContentButton,
+  ContentRowAction,
+  UploadTabs,
+  emptyUploadsText,
+  uploadListRequest,
+  uploadTabHref,
+} from "../content-pages";
 
 export default async function CMSCulinaryPage({
   params,
@@ -31,9 +41,11 @@ export default async function CMSCulinaryPage({
     );
   }
 
-  const [result, users] = await Promise.all([
-    db.getCulinariesPage({ tenantId: tenant.id, page: await requestedPage(searchParams), pageSize: DEFAULT_PAGE_SIZE }),
+  const { session, tab, page, uploadFilter } = await uploadListRequest(web, searchParams);
+  const [result, users, counts] = await Promise.all([
+    db.getCulinariesPage({ tenantId: tenant.id, ...uploadFilter, page, pageSize: DEFAULT_PAGE_SIZE }),
     db.getUsers(tenant.id),
+    db.countUploads("culinary", tenant.id, session.userId),
   ]);
   const items = result.items;
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -49,9 +61,13 @@ export default async function CMSCulinaryPage({
             Kelola resto seafood pesisir, kafe lereng, jajanan tradisional, dan menu khas daerah.
           </p>
         </div>
+
+        <AddContentButton web={web} moduleKey="culinary" />
       </div>
 
       <Card variant="light" className="p-0 overflow-hidden">
+        <UploadTabs basePath={`/${web}/dashboard/culinary`} active={tab} counts={counts} />
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
             <tr>
@@ -60,17 +76,26 @@ export default async function CMSCulinaryPage({
               <th className="py-3 px-4">Rentang Harga</th>
               <th className="py-3 px-4">Diunggah Oleh</th>
               <th className="py-3 px-4">Terakhir Diperbarui</th>
-              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e3e8ee]">
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-[#64748d]">
+                  {emptyUploadsText(tab, "tempat kuliner")}
+                </td>
+              </tr>
+            )}
             {items.map((i) => {
               const author = userMap.get(i.createdById);
-              const updater = userMap.get(i.updatedById);
+              const href = `/${web}/dashboard/culinary/${i.id}`;
               return (
                 <tr key={i.id} className="hover:bg-[#f6f9fc]/50">
                   <td className="py-3 px-4 font-medium text-[#0d253d]">
-                    <span className="block truncate max-w-xs">{i.name}</span>
+                    <Link href={href} className="block truncate max-w-xs hover:text-[#533afd]">
+                      {i.name}
+                    </Link>
                     <span className="text-[10px] text-[#64748d]">{i.location}</span>
                   </td>
                   <td className="py-3 px-4 text-[#64748d]">{i.culinaryType}</td>
@@ -83,22 +108,20 @@ export default async function CMSCulinaryPage({
                       compact
                     />
                   </td>
-                  <td className="py-3 px-4">
-                    <UploaderAvatar
-                      name={updater?.name || author?.name || "Pengguna"}
-                      avatarUrl={updater?.avatarUrl || author?.avatarUrl}
-                      timestamp={i.updatedAt}
-                      compact
+                  <td className="py-3 px-4 text-[#0d253d] whitespace-nowrap">{formatIndonesianDate(i.updatedAt)}</td>
+                  <td className="py-3 px-4 text-right">
+                    <ContentRowAction
+                      href={href}
+                      canEdit={canEditContent(session, i)}
+                      uploaderName={author?.name}
                     />
-                  </td>
-                  <td className="py-3 px-4">
-                    <StatusBadge status={i.status} />
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </Card>
 
       <PaginationBar
@@ -106,7 +129,7 @@ export default async function CMSCulinaryPage({
         pageSize={DEFAULT_PAGE_SIZE}
         total={result.total}
         noun="tempat kuliner"
-        hrefForPage={pageHref(`/${web}/dashboard/culinary`)}
+        hrefForPage={pageHref(uploadTabHref(`/${web}/dashboard/culinary`, tab))}
       />
     </div>
   );

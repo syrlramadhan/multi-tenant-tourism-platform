@@ -4,7 +4,7 @@
 //      npm run db:seed:dummy -- --reset (first delete dummy rows and anything authored by dummy users)
 import { PrismaClient, type Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { INITIAL_TENANTS, INITIAL_USERS } from "../lib/db/mock-data";
+import { INITIAL_USERS } from "../lib/db/mock-data";
 
 const prisma = new PrismaClient();
 
@@ -41,15 +41,6 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 const pickSome = <T>(items: readonly T[], min: number, max: number) => shuffled(items).slice(0, int(min, max));
-
-function weighted<T>(entries: readonly [T, number][]): T {
-  let roll = random();
-  for (const [value, weight] of entries) {
-    roll -= weight;
-    if (roll < 0) return value;
-  }
-  return entries[entries.length - 1][0];
-}
 
 /** `count` distinct "x y" combinations, e.g. prefix + name. */
 function uniqueNames(first: readonly string[], second: readonly string[], count: number, join = " ") {
@@ -346,13 +337,6 @@ const ROOM_PRICES = ["Rp 250.000 - Rp 450.000 / malam", "Rp 400.000 - Rp 750.000
 const MEAL_PRICES = ["Rp 10.000 - Rp 35.000", "Rp 15.000 - Rp 50.000", "Rp 25.000 - Rp 90.000", "Rp 35.000 - Rp 180.000"];
 const MEAL_HOURS = ["07:00 - 21:00 WIB", "10:00 - 22:00 WIB", "16:00 - 24:00 WIB", "06:00 - 15:00 WIB", "11:00 - 23:00 WIB"];
 const DOCUMENTATION_TYPES = ["Liputan Acara Tahunan", "Galeri Foto", "Video Dokumenter", "Dokumentasi Pagelaran Seni", "Rilis Media"];
-const REJECTION_REASONS = [
-  "Foto utama kurang tajam, mohon unggah ulang dengan resolusi lebih tinggi.",
-  "Deskripsi terlalu singkat, tambahkan informasi fasilitas dan akses lokasi.",
-  "Nomor WhatsApp pengelola belum terverifikasi.",
-  "Harga belum sesuai dengan daftar tarif resmi terbaru.",
-  "Mohon lengkapi jam operasional dan alamat lengkap.",
-];
 
 const MODULES = {
   destinations: { prefix: "dest", label: "destinasi", entity: "Destination" },
@@ -366,13 +350,8 @@ const MODULES = {
 } as const;
 type ModuleKey = keyof typeof MODULES;
 
-type ContentStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED" | "ARCHIVED";
 type Role = "WEBSITE_ADMIN" | "CONTENT_MANAGER";
 type Member = { id: string; role: Role };
-
-// Tenants without approval workflow publish directly, so they get no PENDING_REVIEW content.
-const STATUS_WITH_APPROVAL: [ContentStatus, number][] = [["PUBLISHED", 0.6], ["DRAFT", 0.15], ["PENDING_REVIEW", 0.15], ["ARCHIVED", 0.1]];
-const STATUS_DIRECT: [ContentStatus, number][] = [["PUBLISHED", 0.65], ["DRAFT", 0.25], ["ARCHIVED", 0.1]];
 
 // -----------------------------------------------------------------------------
 // Generation
@@ -389,7 +368,6 @@ const rows = {
   tourGuides: [] as Prisma.TourGuideCreateManyInput[],
   groceries: [] as Prisma.GroceryCreateManyInput[],
   documentations: [] as Prisma.DocumentationCreateManyInput[],
-  approvals: [] as Prisma.ContentApprovalCreateManyInput[],
   logs: [] as Omit<Prisma.ActivityLogCreateManyInput, "id">[],
 };
 
@@ -438,105 +416,54 @@ function generateUsers(site: SiteProfile, passwordHash: string): Member[] {
 }
 
 type Attribution = {
-  status: ContentStatus;
+  status: "PUBLISHED";
   createdById: string;
   updatedById: string;
-  publishedById: string | null;
+  publishedById: string;
   createdAt: Date;
   updatedAt: Date;
-  publishedAt: Date | null;
+  publishedAt: Date;
 };
 
-function attribution(members: Member[], approvalActive: boolean): Attribution & { creator: Member; admin: Member } {
-  const admins = members.filter((m) => m.role === "WEBSITE_ADMIN");
+// Uploads go live immediately and only their uploader edits them, so one member fills every audit field.
+function attribution(members: Member[]): Attribution {
   const creator = pickOne(members);
-  const admin = creator.role === "WEBSITE_ADMIN" ? creator : pickOne(admins);
-  const status = weighted(approvalActive ? STATUS_WITH_APPROVAL : STATUS_DIRECT);
   const createdAt = new Date(NOW.getTime() - int(3, 180) * 24 * HOUR - int(0, 12) * HOUR);
-  const wasPublished = status === "PUBLISHED" || status === "ARCHIVED";
-  const publishedAt = wasPublished ? capAtNow(addHours(createdAt, int(1, 72))) : null;
-  const updatedAt = capAtNow(addHours(publishedAt ?? createdAt, int(0, 240)));
-  const updater = status === "ARCHIVED" || !chance(0.7) ? admin : creator;
-
   return {
-    status,
+    status: "PUBLISHED",
     createdById: creator.id,
-    updatedById: updater.id,
-    publishedById: wasPublished ? admin.id : null,
+    updatedById: creator.id,
+    publishedById: creator.id,
     createdAt,
-    updatedAt,
-    publishedAt,
-    creator,
-    admin,
+    updatedAt: capAtNow(addHours(createdAt, int(0, 240))),
+    publishedAt: createdAt,
   };
 }
 
-/** Audit trail (and approval requests for tenants with the approval workflow) for one content item. */
-function recordHistory(
-  site: SiteProfile,
-  approvalActive: boolean,
-  moduleKey: ModuleKey,
-  id: string,
-  title: string,
-  meta: ReturnType<typeof attribution>
-) {
+function recordHistory(site: SiteProfile, moduleKey: ModuleKey, id: string, title: string, meta: Attribution) {
   const { label, entity } = MODULES[moduleKey];
-  const tenantId = site.tenantId;
-  const log = (actorUserId: string, action: string, description: string, createdAt: Date, entityType: string = entity) =>
-    rows.logs.push({ tenantId, actorUserId, action, entityType, entityId: id, description, createdAt });
-
-  log(meta.creator.id, "CREATE_CONTENT", `Membuat ${label} baru: ${title}`, meta.createdAt);
-  if (meta.publishedAt) log(meta.admin.id, "PUBLISH_CONTENT", `Mempublikasikan ${label}: ${title}`, meta.publishedAt);
-  if (meta.status === "ARCHIVED") log(meta.admin.id, "ARCHIVE_CONTENT", `Mengarsipkan ${label}: ${title}`, meta.updatedAt);
-
-  if (!approvalActive || meta.creator.role !== "CONTENT_MANAGER") return;
-
-  const requestedAt = addHours(meta.createdAt, 1);
-  const approval = (status: "PENDING" | "APPROVED" | "REJECTED", updatedAt: Date, rejectionReason?: string) => {
-    rows.approvals.push({
-      id: `dmy-appr-${id.slice(4)}`,
-      tenantId,
-      entityType: moduleKey,
-      entityId: id,
-      requestedById: meta.creator.id,
-      reviewedById: status === "PENDING" ? null : meta.admin.id,
-      status,
-      rejectionReason: rejectionReason ?? null,
-      createdAt: requestedAt,
-      updatedAt,
-    });
-    log(meta.creator.id, "REQUEST_APPROVAL", `Mengajukan persetujuan ${label}: ${title}`, requestedAt, moduleKey);
-    if (status === "APPROVED") log(meta.admin.id, "APPROVE_CONTENT", `Menyetujui konten ${title}`, updatedAt, moduleKey);
-    if (status === "REJECTED") {
-      log(meta.admin.id, "REJECT_CONTENT", `Menolak konten ${title} (Alasan: ${rejectionReason})`, updatedAt, moduleKey);
-    }
-  };
-
-  if (meta.status === "PENDING_REVIEW") approval("PENDING", requestedAt);
-  else if (meta.status === "PUBLISHED" && meta.publishedAt && chance(0.6)) approval("APPROVED", meta.publishedAt);
-  else if (meta.status === "DRAFT" && chance(0.4)) approval("REJECTED", meta.updatedAt, pickOne(REJECTION_REASONS));
+  rows.logs.push({
+    tenantId: site.tenantId,
+    actorUserId: meta.createdById,
+    action: "CREATE_CONTENT",
+    entityType: entity,
+    entityId: id,
+    description: `Membuat ${label} baru: ${title}`,
+    createdAt: meta.createdAt,
+  });
 }
 
-function generateContent(site: SiteProfile, members: Member[], approvalActive: boolean) {
+function generateContent(site: SiteProfile, members: Member[]) {
   const t = THEME;
   const city = () => pickOne(t.cities);
   const street = () => `${pickOne(t.streets)} No. ${int(1, 150)}`;
   const byPrefix = <K extends string, T extends Record<K, string>>(list: readonly T[], key: K, name: string) =>
     list.find((entry) => name.startsWith(`${entry[key]} `))!;
-  const audit = (meta: Attribution) => ({
-    status: meta.status,
-    createdById: meta.createdById,
-    updatedById: meta.updatedById,
-    publishedById: meta.publishedById,
-    createdAt: meta.createdAt,
-    updatedAt: meta.updatedAt,
-    publishedAt: meta.publishedAt,
-  });
   const item = (moduleKey: ModuleKey, i: number, title: string) => {
     const id = `dmy-${MODULES[moduleKey].prefix}-${site.code}-${pad(i + 1)}`;
-    const meta = attribution(members, approvalActive);
-    recordHistory(site, approvalActive, moduleKey, id, title, meta);
-    return { id, tenantId: site.tenantId, ...audit(meta) };
+    const meta = attribution(members);
+    recordHistory(site, moduleKey, id, title, meta);
+    return { id, tenantId: site.tenantId, ...meta };
   };
 
   uniqueNames(t.destination.areas.map((a) => a.prefix), t.destination.names, ITEMS_PER_MODULE).forEach((name, i) => {
@@ -578,7 +505,7 @@ function generateContent(site: SiteProfile, members: Member[], approvalActive: b
       mainImage,
       gallery: gallery.slice(0, int(0, gallery.length)),
       whatsappNumber: phone(),
-      isFeatured: base.status === "PUBLISHED" && chance(0.2),
+      isFeatured: chance(0.2),
       seoTitle: chance(0.5) ? `${name} — Daya Tarik Wisata, Tiket & Fasilitas` : null,
       seoDescription: chance(0.5) ? blurb : null,
     });
@@ -622,7 +549,7 @@ function generateContent(site: SiteProfile, members: Member[], approvalActive: b
       facilities,
       images: pickImages(kind.images),
       whatsappNumber: phone(),
-      isFeatured: base.status === "PUBLISHED" && chance(0.15),
+      isFeatured: chance(0.15),
     });
   });
 
@@ -649,7 +576,7 @@ function generateContent(site: SiteProfile, members: Member[], approvalActive: b
       openingHours: pickOne(MEAL_HOURS),
       images: pickImages(kind.images),
       whatsappNumber: phone(),
-      isFeatured: base.status === "PUBLISHED" && chance(0.15),
+      isFeatured: chance(0.15),
     });
   });
 
@@ -812,9 +739,8 @@ async function main() {
 
   const passwordHash = bcrypt.hashSync(DUMMY_PASSWORD, 10);
   for (const site of SITES) {
-    const approvalActive = INITIAL_TENANTS.find((t) => t.id === site.tenantId)!.settings.approvalActive;
     const members = generateUsers(site, passwordHash);
-    generateContent(site, members, approvalActive);
+    generateContent(site, members);
   }
 
   // Logs get ids in chronological order so re-runs reproduce the same ids.
@@ -841,7 +767,6 @@ async function main() {
     tourGuides: (await prisma.tourGuide.createMany({ data: rows.tourGuides, ...skip })).count,
     groceries: (await prisma.grocery.createMany({ data: rows.groceries, ...skip })).count,
     documentations: (await prisma.documentation.createMany({ data: rows.documentations, ...skip })).count,
-    approvals: (await prisma.contentApproval.createMany({ data: rows.approvals, ...skip })).count,
     activityLogs: (await prisma.activityLog.createMany({ data: logs, ...skip })).count,
   };
 

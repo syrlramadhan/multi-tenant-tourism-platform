@@ -1,12 +1,21 @@
 import React from "react";
+import Link from "next/link";
 import { Car } from "lucide-react";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { canEditContent } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
 import { UploaderAvatar } from "@/components/shared/uploader-avatar";
-import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
+import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, type PageSearchParams } from "@/components/ui/pagination";
 import { formatRupiah } from "@/lib/utils";
+import {
+  AddContentButton,
+  ContentRowAction,
+  UploadTabs,
+  emptyUploadsText,
+  uploadListRequest,
+  uploadTabHref,
+} from "../content-pages";
 
 export default async function CMSVehiclesPage({
   params,
@@ -32,9 +41,11 @@ export default async function CMSVehiclesPage({
     );
   }
 
-  const [result, users] = await Promise.all([
-    db.getVehiclesPage({ tenantId: tenant.id, page: await requestedPage(searchParams), pageSize: DEFAULT_PAGE_SIZE }),
+  const { session, tab, page, uploadFilter } = await uploadListRequest(web, searchParams);
+  const [result, users, counts] = await Promise.all([
+    db.getVehiclesPage({ tenantId: tenant.id, ...uploadFilter, page, pageSize: DEFAULT_PAGE_SIZE }),
     db.getUsers(tenant.id),
+    db.countUploads("vehicles", tenant.id, session.userId),
   ]);
   const items = result.items;
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -50,9 +61,13 @@ export default async function CMSVehiclesPage({
             Kelola speedboat antar pulau, armada jeep offroad 4x4, mobil sewa, dan shuttle bus.
           </p>
         </div>
+
+        <AddContentButton web={web} moduleKey="vehicles" />
       </div>
 
       <Card variant="light" className="p-0 overflow-hidden">
+        <UploadTabs basePath={`/${web}/dashboard/vehicles`} active={tab} counts={counts} />
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
             <tr>
@@ -61,16 +76,26 @@ export default async function CMSVehiclesPage({
               <th className="py-3 px-4">Tarif Sewa</th>
               <th className="py-3 px-4">Kapasitas</th>
               <th className="py-3 px-4">Diunggah Oleh</th>
-              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e3e8ee]">
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-[#64748d]">
+                  {emptyUploadsText(tab, "layanan sewa kendaraan")}
+                </td>
+              </tr>
+            )}
             {items.map((i) => {
               const author = userMap.get(i.createdById);
+              const href = `/${web}/dashboard/vehicles/${i.id}`;
               return (
                 <tr key={i.id} className="hover:bg-[#f6f9fc]/50">
                   <td className="py-3 px-4 font-medium text-[#0d253d]">
-                    <span className="block truncate max-w-xs">{i.serviceName}</span>
+                    <Link href={href} className="block truncate max-w-xs hover:text-[#533afd]">
+                      {i.serviceName}
+                    </Link>
                     <span className="text-[10px] text-[#64748d]">{i.location}</span>
                   </td>
                   <td className="py-3 px-4 text-[#64748d]">{i.vehicleType}</td>
@@ -86,14 +111,19 @@ export default async function CMSVehiclesPage({
                       compact
                     />
                   </td>
-                  <td className="py-3 px-4">
-                    <StatusBadge status={i.status} />
+                  <td className="py-3 px-4 text-right">
+                    <ContentRowAction
+                      href={href}
+                      canEdit={canEditContent(session, i)}
+                      uploaderName={author?.name}
+                    />
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
       </Card>
 
       <PaginationBar
@@ -101,7 +131,7 @@ export default async function CMSVehiclesPage({
         pageSize={DEFAULT_PAGE_SIZE}
         total={result.total}
         noun="layanan sewa"
-        hrefForPage={pageHref(`/${web}/dashboard/vehicles`)}
+        hrefForPage={pageHref(uploadTabHref(`/${web}/dashboard/vehicles`, tab))}
       />
     </div>
   );

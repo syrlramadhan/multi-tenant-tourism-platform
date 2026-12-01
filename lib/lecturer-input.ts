@@ -1,4 +1,5 @@
 import type { LecturerInput } from "@/lib/db";
+import { IMAGE_URL_PATTERN, toDirectImageUrl } from "@/lib/destination-images";
 
 const LIMITS: Record<keyof LecturerInput, number> = {
   name: 120,
@@ -23,9 +24,8 @@ export function parseLecturerInput(body: unknown): { data?: LecturerInput; error
   if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
     return { error: "Format email tidak valid." };
   }
-  // https URL or a path on this site (e.g. /images/...), never protocol-relative.
-  if (data.photoUrl && !/^(https:\/\/\S+|\/(?!\/)\S*)$/.test(data.photoUrl)) {
+  if (data.photoUrl && !IMAGE_URL_PATTERN.test(data.photoUrl)) {
     return { error: "URL foto harus diawali https:// atau / (file di website ini)." };
   }
-  return { data };
+  return { data: { ...data, photoUrl: toDirectImageUrl(data.photoUrl) } };
 }

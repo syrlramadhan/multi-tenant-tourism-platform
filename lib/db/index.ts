@@ -55,7 +55,14 @@ export type ContentModuleName =
 
 type ContentStatus = DestinationItem["status"];
 type MembershipRole = UserData["tenantMemberships"][number]["role"];
-type ContentFilter = { tenantId?: string; status?: ContentStatus; search?: string };
+type ContentFilter = {
+  tenantId?: string;
+  status?: ContentStatus;
+  search?: string;
+  /** Only items uploaded by this user / by anyone except this user (dashboard list tabs). */
+  createdBy?: string;
+  notCreatedBy?: string;
+};
 type SortById = { createdAt?: Prisma.SortOrder; id?: Prisma.SortOrder }[];
 type PageRequest = { page: number; pageSize: number };
 type Paginated<T> = { items: T[]; total: number; page: number; totalPages: number };
@@ -115,6 +122,7 @@ const contentWhere = (filter?: ContentFilter) => ({
   deletedAt: null,
   tenantId: filter?.tenantId,
   status: filter?.status,
+  createdById: filter?.createdBy ?? (filter?.notCreatedBy ? { not: filter.notCreatedBy } : undefined),
 });
 
 async function paginate<Row, Item>(
@@ -682,6 +690,18 @@ async function contentStatusCounts(tenantId?: string): Promise<Record<ContentMod
 }
 
 const totalOf = (counts: StatusCounts) => Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+
+type UploaderWhere = { tenantId: string; deletedAt: null; createdById: string | { not: string } };
+const uploadCounters: Record<ContentModuleName, (where: UploaderWhere) => Promise<number>> = {
+  destinations: (where) => prisma.destination.count({ where }),
+  accommodations: (where) => prisma.accommodation.count({ where }),
+  culinary: (where) => prisma.culinary.count({ where }),
+  vehicles: (where) => prisma.vehicle.count({ where }),
+  fashion: (where) => prisma.fashion.count({ where }),
+  tour_guides: (where) => prisma.tourGuide.count({ where }),
+  groceries: (where) => prisma.grocery.count({ where }),
+  documentations: (where) => prisma.documentation.count({ where }),
+};
 
 function summarize(byModule: Record<ContentModuleName, StatusCounts>) {
   const modules = Object.values(byModule);
@@ -1609,6 +1629,16 @@ export const db = {
   // ---------------------------------------------------------------------------
   // METRICS & STATS
   // ---------------------------------------------------------------------------
+  /** Tab counts of a dashboard list: the user's own uploads and everyone else's. */
+  async countUploads(module: ContentModuleName, tenantId: string, userId: string) {
+    const count = uploadCounters[module];
+    const [mine, others] = await Promise.all([
+      count({ tenantId, deletedAt: null, createdById: userId }),
+      count({ tenantId, deletedAt: null, createdById: { not: userId } }),
+    ]);
+    return { mine, others };
+  },
+
   async getGlobalStats() {
     const [byModule, totalWebsites, totalUsers, pendingReview] = await Promise.all([
       contentStatusCounts(),
