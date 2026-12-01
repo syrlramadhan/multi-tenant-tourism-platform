@@ -10,6 +10,10 @@ import {
   Phone,
   Mail,
   Lock,
+  IdCard,
+  Languages,
+  Award,
+  CalendarDays,
 } from "lucide-react";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
@@ -610,34 +614,68 @@ export default async function PublicWebPage({
 
             {tourGuides.length > 0 && (
               <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {tourGuides.map((g) => (
-                    <div
+                    <Card
                       key={g.id}
-                      className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
+                      variant="light"
+                      className="p-0 overflow-hidden group hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="relative w-14 h-14 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border-2 border-white shadow-sm flex items-center justify-center text-sm font-medium text-[#1c1e54]">
-                          {g.profileImage ? (
-                            <Image src={g.profileImage} alt={g.name} fill className="object-cover" />
-                          ) : (
-                            <span>{initials(g.name)}</span>
-                          )}
-                        </div>
-                        <div>
-                          <h4 className="text-xs font-medium text-[#0d253d]">{g.name}</h4>
-                          <span className="text-[11px] text-[#64748d] block">{g.expertise}</span>
-                          <span className="text-[10px] text-[#533afd] font-medium">
-                            {g.experienceYears} Tahun Pengalaman · {g.languages.join(", ")}
-                          </span>
+                      <div className="relative aspect-[4/3] bg-[#e3e8ee] overflow-hidden flex items-center justify-center text-3xl font-light text-[#1c1e54]">
+                        {g.profileImage ? (
+                          <Image
+                            src={g.profileImage}
+                            alt={g.name}
+                            fill
+                            className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                          />
+                        ) : (
+                          <span>{initials(g.name)}</span>
+                        )}
+                        <div className="absolute top-3 left-3">
+                          <Badge variant="subdued" className="bg-white/90 backdrop-blur-sm text-[#0d253d]">
+                            {g.experienceYears} Tahun Pengalaman
+                          </Badge>
                         </div>
                       </div>
-                      <WhatsAppButton
-                        phone={g.whatsappNumber}
-                        label="Hubungi"
-                        size="sm"
-                      />
-                    </div>
+
+                      <div className="p-5 flex-1 flex flex-col gap-3">
+                        <div>
+                          <h3 className="text-base font-medium text-[#0d253d]">{g.name}</h3>
+                          <span className="text-xs font-medium text-[#533afd]">{g.expertise}</span>
+                        </div>
+                        {g.description && (
+                          <p className="text-xs text-[#64748d] leading-relaxed line-clamp-3">{g.description}</p>
+                        )}
+                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                          {g.location && (
+                            <p className="flex items-start gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.location}</span>
+                            </p>
+                          )}
+                          {g.languages.length > 0 && (
+                            <p className="flex items-start gap-1.5">
+                              <Languages className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.languages.join(", ")}</span>
+                            </p>
+                          )}
+                          {g.portfolio && (
+                            <p className="flex items-start gap-1.5">
+                              <Award className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.portfolio}</span>
+                            </p>
+                          )}
+                        </div>
+                        <WhatsAppButton
+                          phone={g.whatsappNumber}
+                          label="Hubungi via WhatsApp"
+                          size="sm"
+                          className="mt-auto w-full"
+                        />
+                      </div>
+                    </Card>
                   ))}
                 </div>
 
@@ -646,30 +684,70 @@ export default async function PublicWebPage({
             )}
 
             {guideTeam.length > 0 && (
-              <div className="space-y-3 pt-2">
+              <div className="space-y-3 pt-4">
                 <p className="text-xs text-[#64748d]">
                   {guideTeam.length} anggota tim {settings.siteName}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {guideTeam.map((u) => (
-                    <div
+                    <Card
                       key={u.id}
-                      className="p-3 rounded-xl border border-[#e3e8ee] bg-white flex items-center gap-3"
+                      variant="light"
+                      className="p-0 overflow-hidden hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
                     >
-                      <div className="relative w-10 h-10 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 flex items-center justify-center text-xs font-medium text-[#1c1e54]">
-                        {u.avatarUrl ? (
-                          <Image src={u.avatarUrl} alt={u.name} fill sizes="40px" className="object-cover" />
-                        ) : (
-                          <span>{initials(u.name)}</span>
-                        )}
+                      <div className="h-14 stripe-hero-mesh" />
+                      <div className="px-5 pb-5 -mt-8 flex-1 flex flex-col gap-3">
+                        <div className="relative w-16 h-16 rounded-full overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-base font-medium text-[#1c1e54]">
+                          {u.avatarUrl ? (
+                            <Image src={u.avatarUrl} alt={u.name} fill sizes="64px" className="object-cover" />
+                          ) : (
+                            <span>{initials(u.name)}</span>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-medium text-[#0d253d]">{u.name}</h3>
+                          <Badge variant={u.isCoordinator ? "primary" : "subdued"}>
+                            {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
+                          </Badge>
+                        </div>
+                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                          {u.username && (
+                            <p className="flex items-center gap-1.5">
+                              <IdCard className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>
+                                {/^\d+$/.test(u.username) ? "NIM" : "Username"} {u.username}
+                              </span>
+                            </p>
+                          )}
+                          {/* Imported students only have a placeholder <NIM>@mahasiswa.invalid address */}
+                          {!u.email.endsWith(".invalid") && (
+                            <a
+                              href={`mailto:${u.email}`}
+                              className="flex items-center gap-1.5 hover:text-[#533afd] min-w-0"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span className="truncate">{u.email}</span>
+                            </a>
+                          )}
+                          {u.phone && (
+                            <p className="flex items-center gap-1.5">
+                              <Phone className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{u.phone}</span>
+                            </p>
+                          )}
+                          <p className="flex items-center gap-1.5">
+                            <CalendarDays className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                            <span>Bergabung {formatIndonesianDate(u.createdAt)}</span>
+                          </p>
+                        </div>
+                        <WhatsAppButton
+                          phone={u.phone}
+                          label="Hubungi via WhatsApp"
+                          size="sm"
+                          className="mt-auto w-full"
+                        />
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-medium text-[#0d253d] truncate">{u.name}</h4>
-                        <span className="text-[10px] text-[#533afd] font-medium">
-                          {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
-                        </span>
-                      </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>
