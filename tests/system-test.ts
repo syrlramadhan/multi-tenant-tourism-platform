@@ -5,6 +5,7 @@ import { authenticate } from "../lib/auth";
 import { normalizeWhatsAppNumber, getWhatsAppUrl } from "../lib/utils";
 import { getWebSlugFromTenantId, resolveTenantFromWebParam } from "../lib/tenant/resolver";
 import { parseLecturerInput } from "../lib/lecturer-input";
+import { parseSocialLinks, toSocialUrl } from "../lib/social-links";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -436,6 +437,43 @@ async function runTestSuite() {
     assert.ok(await db.deleteLecturer(created.id));
     assert.strictEqual(await db.deleteLecturer(created.id), null);
     assert.strictEqual(await db.updateLecturer(created.id, data!), null);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 13. Public profile: social links must point to the platform's own https domain
+  // ---------------------------------------------------------------------------
+  await testAsync("13. Profil Publik: validasi link media sosial", async () => {
+    assert.strictEqual(toSocialUrl("instagram", "@aline.b"), "https://www.instagram.com/aline.b");
+    assert.strictEqual(toSocialUrl("tiktok", "aline_b"), "https://www.tiktok.com/@aline_b");
+    assert.strictEqual(
+      toSocialUrl("facebook", "facebook.com/profile.php?id=100012345"),
+      "https://facebook.com/profile.php?id=100012345"
+    );
+    assert.strictEqual(toSocialUrl("x", "http://twitter.com/aline"), "https://twitter.com/aline");
+    assert.strictEqual(toSocialUrl("instagram", "https://evil.example/instagram.com"), null);
+    assert.strictEqual(toSocialUrl("instagram", "https://instagram.com.evil.example/x"), null);
+    assert.strictEqual(toSocialUrl("github", "javascript:alert(1)"), null);
+    assert.ok(parseSocialLinks({ instagram: "https://evil.example/x" }).error);
+
+    const nim = `98${Date.now().toString().slice(-8)}`;
+    const created = await db.createUser({
+      name: "Profil Uji",
+      email: `${nim}@mahasiswa.invalid`,
+      username: nim,
+      passwordHash: "x",
+      phone: "",
+      avatarUrl: "",
+      isSuperadmin: false,
+      status: "ACTIVE",
+      tenantMemberships: [],
+    });
+    cleanupIds.userIds.push(created.user!.id);
+
+    const { data } = parseSocialLinks({ instagram: "aline.b", youtube: " " });
+    await db.updateUserProfile(created.user!.id, { phone: "081234567890", socialLinks: data! });
+    const user = await db.getUserById(created.user!.id);
+    assert.deepStrictEqual(user?.socialLinks, { instagram: "https://www.instagram.com/aline.b" });
+    assert.strictEqual(user?.phone, "081234567890");
   });
 
   console.log("\n==========================================================");

@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import type { SocialLinks } from "../social-links";
 
 export interface TenantData {
   id: string;
@@ -33,6 +34,8 @@ export interface UserData {
   username?: string;
   avatarUrl: string;
   phone: string;
+  /** Public profile links shown on the website's team cards. */
+  socialLinks?: SocialLinks;
   isSuperadmin: boolean;
   status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
   tenantMemberships: {

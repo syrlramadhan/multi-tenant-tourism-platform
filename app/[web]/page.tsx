@@ -22,8 +22,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
 import { LecturerPhoto } from "@/components/shared/lecturer-photo";
+import { SocialIcon } from "@/components/shared/social-icon";
 import { PaginationBar } from "@/components/ui/pagination";
 import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
+import { SOCIAL_LABELS, SOCIAL_PLATFORMS } from "@/lib/social-links";
 import { ScrollHeader } from "./scroll-header";
 
 // Each section paginates on its own query param, named after the section's anchor id (e.g. ?kuliner=2).
@@ -96,6 +98,10 @@ export default async function PublicWebPage({
     .map((u) => ({
       ...u,
       isCoordinator: u.tenantMemberships.some((m) => m.tenantId === tenant.id && m.role === "WEBSITE_ADMIN"),
+      socials: SOCIAL_PLATFORMS.flatMap((platform) => {
+        const url = u.socialLinks?.[platform];
+        return url ? [{ platform, url }] : [];
+      }),
     }))
     .sort((a, b) => Number(b.isCoordinator) - Number(a.isCoordinator) || a.name.localeCompare(b.name, "id"));
 
@@ -696,7 +702,7 @@ export default async function PublicWebPage({
                       className="p-0 overflow-hidden hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
                     >
                       <div className="h-14 stripe-hero-mesh" />
-                      <div className="px-5 pb-5 -mt-10 flex-1 flex flex-col gap-3">
+                      <div className="px-5 pb-5 -mt-10 flex-1 flex flex-col items-center text-center gap-3">
                         <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-lg font-medium text-[#1c1e54]">
                           {u.avatarUrl ? (
                             <Image src={u.avatarUrl} alt={u.name} fill sizes="80px" className="object-cover" />
@@ -710,9 +716,9 @@ export default async function PublicWebPage({
                             {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
                           </Badge>
                         </div>
-                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                        <div className="w-full space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
                           {u.username && (
-                            <p className="flex items-center gap-1.5">
+                            <p className="flex items-center justify-center gap-1.5">
                               <IdCard className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
                               <span>
                                 {/^\d+$/.test(u.username) ? "NIM" : "Username"} {u.username}
@@ -723,29 +729,48 @@ export default async function PublicWebPage({
                           {!u.email.endsWith(".invalid") && (
                             <a
                               href={`mailto:${u.email}`}
-                              className="flex items-center gap-1.5 hover:text-[#533afd] min-w-0"
+                              className="flex items-center justify-center gap-1.5 hover:text-[#533afd] min-w-0"
                             >
                               <Mail className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
                               <span className="truncate">{u.email}</span>
                             </a>
                           )}
                           {u.phone && (
-                            <p className="flex items-center gap-1.5">
+                            <p className="flex items-center justify-center gap-1.5">
                               <Phone className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
                               <span>{u.phone}</span>
                             </p>
                           )}
-                          <p className="flex items-center gap-1.5">
+                          <p className="flex items-center justify-center gap-1.5">
                             <CalendarDays className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
                             <span>Bergabung {formatIndonesianDate(u.createdAt)}</span>
                           </p>
                         </div>
-                        <WhatsAppButton
-                          phone={u.phone}
-                          label="Hubungi via WhatsApp"
-                          size="sm"
-                          className="mt-auto w-full"
-                        />
+                        <div className="mt-auto w-full space-y-3">
+                          {u.socials.length > 0 && (
+                            <div className="flex flex-wrap justify-center gap-1.5">
+                              {u.socials.map(({ platform, url }) => (
+                                <a
+                                  key={platform}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow ugc"
+                                  title={SOCIAL_LABELS[platform]}
+                                  aria-label={`${SOCIAL_LABELS[platform]} ${u.name}`}
+                                  className="w-8 h-8 rounded-full bg-[#f6f9fc] text-[#273951] hover:bg-[#533afd] hover:text-white transition-colors flex items-center justify-center"
+                                >
+                                  <SocialIcon platform={platform} className="h-3.5 w-3.5" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          <WhatsAppButton
+                            phone={u.phone}
+                            label="Hubungi via WhatsApp"
+                            size="sm"
+                            className="w-full"
+                          />
+                        </div>
                       </div>
                     </Card>
                   ))}

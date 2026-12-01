@@ -29,6 +29,7 @@ import type {
   ActivityLogItem,
   LecturerItem,
 } from "./mock-data";
+import { toSocialLinks, type SocialLinks } from "../social-links";
 
 function createPrismaClient() {
   // Password hashes are only loaded by queries that opt back in (login).
@@ -240,6 +241,7 @@ function toUser(row: UserRow): UserData {
     username: row.username ?? undefined,
     avatarUrl: row.avatarUrl ?? "",
     phone: row.phone ?? "",
+    socialLinks: toSocialLinks(row.socialLinks),
     isSuperadmin: row.isSuperadmin,
     status: row.status,
     tenantMemberships: row.userTenants.map((m) => ({
@@ -812,6 +814,15 @@ export const db = {
 
   async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
     await prisma.user.update({ where: { id: userId }, data: { passwordHash }, select: { id: true } });
+  },
+
+  /** Self-service public profile: WhatsApp number and social links (already validated). */
+  async updateUserProfile(userId: string, data: { phone: string; socialLinks: SocialLinks }): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { phone: data.phone || null, socialLinks: data.socialLinks },
+      select: { id: true },
+    });
   },
 
   async countTenantUsers(tenantId: string): Promise<number> {

@@ -20,7 +20,7 @@ import {
   Shield,
   Globe,
   LogOut,
-  KeyRound,
+  UserCog,
 } from "lucide-react";
 import { isWebSlug, resolveTenantFromWebParam } from "@/lib/tenant/resolver";
 import { getCurrentUser } from "@/lib/auth";
@@ -239,10 +239,10 @@ export default async function TenantDashboardLayout({
             <div className="flex items-center gap-0.5">
               <Link
                 href={`/${web}/dashboard/akun`}
-                title="Akun Saya & Ganti Kata Sandi"
+                title="Akun Saya: Profil, Media Sosial & Kata Sandi"
                 className="text-[#64748d] hover:text-[#533afd] p-1.5 rounded hover:bg-white transition-colors"
               >
-                <KeyRound className="h-4 w-4" />
+                <UserCog className="h-4 w-4" />
               </Link>
               <Link
                 href={`/api/auth/logout?web=${web}`}

@@ -92,6 +92,7 @@ model User {
   passwordHash String     @map("password_hash")
   avatarUrl    String?    @map("avatar_url")
   phone        String?
+  socialLinks  Json?      @map("social_links")
   isSuperadmin Boolean    @default(false) @map("is_superadmin")
   status       UserStatus @default(ACTIVE)
   createdAt    DateTime   @default(now()) @map("created_at")

@@ -9,5 +9,11 @@ export default async function DashboardAccountPage({ params }: { params: Promise
   const user = session ? await db.getUserById(session.userId) : null;
   if (!user) redirect(`/${web}/login`);
 
-  return <AccountSettings name={user.name} login={user.username ? `NIM ${user.username}` : user.email} />;
+  return (
+    <AccountSettings
+      name={user.name}
+      login={user.username ? `NIM ${user.username}` : user.email}
+      profile={user.tenantMemberships.length > 0 ? { phone: user.phone, socialLinks: user.socialLinks ?? {} } : undefined}
+    />
+  );
 }
