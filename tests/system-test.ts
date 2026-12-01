@@ -6,6 +6,7 @@ import { normalizeWhatsAppNumber, getWhatsAppUrl } from "../lib/utils";
 import { getWebSlugFromTenantId, resolveTenantFromWebParam } from "../lib/tenant/resolver";
 import { parseLecturerInput } from "../lib/lecturer-input";
 import { parseSocialLinks, toSocialUrl } from "../lib/social-links";
+import { parseAttractions } from "../lib/attraction-input";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -474,6 +475,61 @@ async function runTestSuite() {
     const user = await db.getUserById(created.user!.id);
     assert.deepStrictEqual(user?.socialLinks, { instagram: "https://www.instagram.com/aline.b" });
     assert.strictEqual(user?.phone, "081234567890");
+  });
+
+  // ---------------------------------------------------------------------------
+  // 14. DTW (Daya Tarik Wisata) belong to a destination and keep their order
+  // ---------------------------------------------------------------------------
+  await testAsync("14. DTW: daya tarik wisata per destinasi", async () => {
+    assert.ok(parseAttractions("bukan-daftar").error);
+    assert.ok(parseAttractions([{ name: " " }]).error);
+    assert.ok(parseAttractions([{ name: "A", image: "javascript:alert(1)" }]).error);
+    assert.ok(parseAttractions([{ name: "A", ticketPrice: -1 }]).error);
+
+    const { data } = parseAttractions([
+      { name: " Pantai Uji ", category: "Pantai & Pesisir", ticketPrice: "15000" },
+      { name: "Air Terjun Uji", image: "/images/seed/air-terjun-1.webp" },
+    ]);
+    assert.strictEqual(data?.[0].name, "Pantai Uji");
+    assert.strictEqual(data?.[0].ticketPrice, 15000);
+
+    const name = `Kawasan Uji ${runId}`;
+    const destination = await db.createDestination(
+      {
+        tenantId: "tenant-a",
+        name,
+        slug: `kawasan-uji-${runId}`,
+        category: "Wisata Bahari & Pesisir",
+        shortDescription: "Kawasan uji",
+        description: "Kawasan uji",
+        address: "",
+        city: "Pesisir",
+        province: "Nusantara",
+        ticketPrice: 0,
+        openingHours: "24 Jam",
+        facilities: [],
+        mainImage: "/images/seed/pulau-1.webp",
+        gallery: [],
+        whatsappNumber: "",
+        status: "PUBLISHED",
+        isFeatured: false,
+      },
+      "user-admin-a",
+      data
+    );
+    cleanupIds.destinationIds.push(destination.id);
+
+    const attractions = await db.getAttractions(destination.id);
+    assert.deepStrictEqual(attractions.map((a) => a.name), ["Pantai Uji", "Air Terjun Uji"]);
+    assert.strictEqual(attractions[1].ticketPrice, 0);
+    const page = await db.getDestinationsPage({ tenantId: "tenant-a", search: name, page: 1, pageSize: 5 });
+    assert.strictEqual(page.items[0]?.attractionCount, 2);
+
+    // Saving without a DTW list keeps it; saving with one replaces it.
+    await db.updateDestination(destination.id, { shortDescription: "Diperbarui" }, "user-admin-a");
+    assert.strictEqual((await db.getAttractions(destination.id)).length, 2);
+    await db.updateDestination(destination.id, {}, "user-admin-a", [data![1]]);
+    assert.deepStrictEqual((await db.getAttractions(destination.id)).map((a) => a.name), ["Air Terjun Uji"]);
   });
 
   console.log("\n==========================================================");

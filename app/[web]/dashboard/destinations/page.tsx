@@ -68,6 +68,7 @@ export default async function CMSDestinationsPage({
               <tr>
                 <th className="py-3 px-4">Nama Destinasi</th>
                 <th className="py-3 px-4">Kategori</th>
+                <th className="py-3 px-4">DTW</th>
                 <th className="py-3 px-4">Diunggah Oleh</th>
                 <th className="py-3 px-4">Terakhir Diperbarui</th>
                 <th className="py-3 px-4">Harga Tiket</th>
@@ -78,7 +79,7 @@ export default async function CMSDestinationsPage({
             <tbody className="divide-y divide-[#e3e8ee]">
               {destinations.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#64748d]">
+                  <td colSpan={8} className="py-8 text-center text-[#64748d]">
                     Belum ada destinasi wisata yang diunggah.
                   </td>
                 </tr>
@@ -101,6 +102,7 @@ export default async function CMSDestinationsPage({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-[#64748d]">{d.category}</td>
+                      <td className="py-3 px-4 tnum text-[#0d253d]">{d.attractionCount ?? 0} DTW</td>
                       <td className="py-3 px-4">
                         <UploaderAvatar
                           name={author?.name || "Pengguna Terdaftar"}

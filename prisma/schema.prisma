@@ -267,12 +267,34 @@ model Destination {
   updatedBy   User   @relation("DestinationUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
   publishedBy User?  @relation("DestinationPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
 
+  attractions Attraction[]
+
   @@unique([tenantId, slug])
   @@index([tenantId])
   @@index([status])
   @@index([isFeatured])
   @@index([category])
   @@map("destinations")
+}
+
+// DTW (Daya Tarik Wisata) inside a destination; edited and published together with it.
+model Attraction {
+  id            String   @id @default(cuid())
+  destinationId String   @map("destination_id")
+  name          String
+  category      String   @default("")
+  description   String   @default("")
+  image         String?
+  ticketPrice   Decimal  @default(0) @map("ticket_price") @db.Decimal(12, 2)
+  openingHours  String?  @map("opening_hours")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@index([destinationId])
+  @@map("attractions")
 }
 
 // -----------------------------------------------------------------------------

@@ -3,20 +3,43 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save, Trash2, Check, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Check, AlertCircle, Plus, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, Select } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ContentAttributionBox } from "@/components/shared/uploader-avatar";
-import type { DestinationItem } from "@/lib/db/mock-data";
+import type { AttractionItem, DestinationItem } from "@/lib/db/mock-data";
+
+type AttractionDraft = {
+  key: string;
+  name: string;
+  category: string;
+  description: string;
+  image: string;
+  ticketPrice: string;
+  openingHours: string;
+};
+
+let draftCounter = 0;
+const toDraft = (a?: AttractionItem): AttractionDraft => ({
+  key: a?.id ?? `new-${++draftCounter}`,
+  name: a?.name ?? "",
+  category: a?.category ?? "",
+  description: a?.description ?? "",
+  image: a?.image ?? "",
+  ticketPrice: a ? String(a.ticketPrice) : "0",
+  openingHours: a?.openingHours ?? "",
+});
 
 export function DestinationForm({
   web,
   initialData,
+  initialAttractions = [],
   attribution,
 }: {
   web: string;
   initialData?: DestinationItem;
+  initialAttractions?: AttractionItem[];
   attribution?: {
     createdByName: string;
     createdByAvatar?: string | null;
@@ -48,6 +71,10 @@ export function DestinationForm({
   );
   const [whatsappNumber, setWhatsappNumber] = useState(initialData?.whatsappNumber || "081234567890");
   const [status, setStatus] = useState<DestinationItem["status"]>(initialData?.status || "PUBLISHED");
+  const [attractions, setAttractions] = useState<AttractionDraft[]>(() => initialAttractions.map(toDraft));
+
+  const updateAttraction = (key: string, field: keyof Omit<AttractionDraft, "key">, value: string) =>
+    setAttractions((prev) => prev.map((a) => (a.key === key ? { ...a, [field]: value } : a)));
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +102,14 @@ export function DestinationForm({
         mainImage,
         whatsappNumber,
         status,
+        attractions: attractions.map((a) => ({
+          name: a.name,
+          category: a.category,
+          description: a.description,
+          image: a.image,
+          ticketPrice: parseFloat(a.ticketPrice) || 0,
+          openingHours: a.openingHours,
+        })),
       };
 
       const url = isEdit ? `/api/destinations/${initialData.id}` : "/api/destinations";
@@ -188,7 +223,7 @@ export function DestinationForm({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Misal: Pantai Pasir Putih Tanjung Karang"
+                placeholder="Misal: Kawasan Pesisir Tanjung Karang"
               />
             </div>
 
@@ -290,6 +325,112 @@ export function DestinationForm({
               placeholder="Parkir Luas, Gazebo, Toilet Bersih, Snorkeling Gear, Warung Makan"
             />
           </div>
+        </Card>
+
+        <Card variant="light" className="p-6 space-y-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[#e3e8ee] pb-2">
+            <div>
+              <h2 className="text-sm font-medium text-[#0d253d] flex items-center gap-1.5">
+                <Landmark className="h-4 w-4 text-[#533afd]" />
+                Daya Tarik Wisata (DTW)
+              </h2>
+              <p className="text-[11px] text-[#64748d] mt-0.5">
+                Objek wisata yang ada di destinasi ini, misalnya pantai, air terjun, atau situs budaya. Ditampilkan
+                berurutan di halaman detail destinasi.
+              </p>
+            </div>
+            <span className="text-[11px] text-[#64748d] whitespace-nowrap">{attractions.length} DTW</span>
+          </div>
+
+          {attractions.map((a, index) => (
+            <div key={a.key} className="p-4 rounded-xl border border-[#e3e8ee] bg-[#f6f9fc]/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[#0d253d]">DTW {index + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttractions((prev) => prev.filter((item) => item.key !== a.key))}
+                  className="flex items-center gap-1 text-rose-600 hover:text-rose-700 font-medium"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block text-[#0d253d] font-medium mb-1">Nama DTW *</label>
+                  <Input
+                    required
+                    maxLength={120}
+                    value={a.name}
+                    onChange={(e) => updateAttraction(a.key, "name", e.target.value)}
+                    placeholder="Misal: Pantai Pasir Putih"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[#0d253d] font-medium mb-1">Kategori</label>
+                  <Input
+                    maxLength={60}
+                    value={a.category}
+                    onChange={(e) => updateAttraction(a.key, "category", e.target.value)}
+                    placeholder="Misal: Pantai & Pesisir, Air Terjun, Cagar Budaya"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#0d253d] font-medium mb-1">Harga Tiket (Rp, 0 = gratis)</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={a.ticketPrice}
+                    onChange={(e) => updateAttraction(a.key, "ticketPrice", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#0d253d] font-medium mb-1">Jam Buka</label>
+                  <Input
+                    maxLength={60}
+                    value={a.openingHours}
+                    onChange={(e) => updateAttraction(a.key, "openingHours", e.target.value)}
+                    placeholder="08:00 - 17:00 WITA"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[#0d253d] font-medium mb-1">URL Foto</label>
+                  <Input
+                    maxLength={500}
+                    value={a.image}
+                    onChange={(e) => updateAttraction(a.key, "image", e.target.value)}
+                    placeholder="https://..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[#0d253d] font-medium mb-1">Deskripsi</label>
+                <Textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={a.description}
+                  onChange={(e) => updateAttraction(a.key, "description", e.target.value)}
+                  placeholder="Keunikan DTW ini dan aktivitas yang bisa dilakukan wisatawan..."
+                />
+              </div>
+            </div>
+          ))}
+
+          {attractions.length === 0 && (
+            <p className="text-[#64748d]">Belum ada DTW untuk destinasi ini.</p>
+          )}
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setAttractions((prev) => [...prev, toDraft()])}
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Tambah DTW
+          </Button>
         </Card>
 
         <Card variant="light" className="p-6 space-y-4">

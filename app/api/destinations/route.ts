@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, hasTenantAccess } from "@/lib/auth";
 import { resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
+import { parseAttractions } from "@/lib/attraction-input";
 
 export async function GET(request: Request) {
   try {
@@ -91,6 +92,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const { data: attractions, error: attractionError } = parseAttractions(body.attractions ?? []);
+    if (!attractions) {
+      return NextResponse.json({ error: attractionError }, { status: 400 });
+    }
+
     // Generate unique slug
     const slugBase = name
       .toLowerCase()
@@ -119,7 +125,8 @@ export async function POST(request: Request) {
         status: status || "PUBLISHED",
         isFeatured: false,
       },
-      sessionUser.userId
+      sessionUser.userId,
+      attractions
     );
 
     // Audit log

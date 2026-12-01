@@ -8,6 +8,7 @@ import {
   Ticket,
   ArrowLeft,
   CheckCircle2,
+  Landmark,
 } from "lucide-react";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
@@ -39,6 +40,7 @@ export default async function ScopedDestinationDetailPage({
   if (!destination) {
     notFound();
   }
+  const attractions = await db.getAttractions(destination.id);
 
   // Retrieve user map for attribution
   const allUsers = await db.getUsers();
@@ -171,10 +173,64 @@ export default async function ScopedDestinationDetailPage({
           <div className="lg:col-span-8 space-y-8">
             <div className="prose prose-slate max-w-none text-sm text-[#273951] leading-relaxed space-y-4">
               <h2 className="text-lg font-medium text-[#0d253d] border-b border-[#e3e8ee] pb-2">
-                Deskripsi & Daya Tarik
+                Tentang Destinasi
               </h2>
               <p>{destination.description}</p>
             </div>
+
+            {attractions.length > 0 && (
+              <div id="dtw" className="space-y-4">
+                <div className="border-b border-[#e3e8ee] pb-2">
+                  <h2 className="text-lg font-medium text-[#0d253d] flex items-center gap-2">
+                    <Landmark className="h-5 w-5 text-[#533afd]" />
+                    Daya Tarik Wisata (DTW)
+                  </h2>
+                  <p className="text-xs text-[#64748d] mt-0.5">
+                    {attractions.length} DTW di {destination.name}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {attractions.map((a, index) => (
+                    <Card key={a.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                      <div className="relative aspect-[16/10] bg-[#e3e8ee] flex items-center justify-center">
+                        {a.image ? (
+                          <Image src={a.image} alt={a.name} fill unoptimized className="object-cover" />
+                        ) : (
+                          <Landmark className="h-8 w-8 text-[#64748d]" />
+                        )}
+                        <span className="absolute top-3 left-3 w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm text-xs font-semibold text-[#533afd] flex items-center justify-center shadow-sm">
+                          {index + 1}
+                        </span>
+                      </div>
+                      <div className="p-4 flex-1 flex flex-col gap-2">
+                        {a.category && (
+                          <Badge variant="subdued" className="self-start">
+                            {a.category}
+                          </Badge>
+                        )}
+                        <h3 className="text-sm font-medium text-[#0d253d]">{a.name}</h3>
+                        {a.description && (
+                          <p className="text-xs text-[#64748d] leading-relaxed">{a.description}</p>
+                        )}
+                        <div className="mt-auto pt-3 border-t border-[#e3e8ee]/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="flex items-center gap-1.5 font-medium text-[#0d253d]">
+                            <Ticket className="h-3.5 w-3.5 text-[#533afd]" />
+                            {a.ticketPrice > 0 ? formatRupiah(a.ticketPrice) : "Gratis"}
+                          </span>
+                          {a.openingHours && (
+                            <span className="flex items-center gap-1.5 text-[#64748d]">
+                              <Clock className="h-3.5 w-3.5 text-[#533afd]" />
+                              {a.openingHours}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Facilities */}
             <div className="space-y-3">

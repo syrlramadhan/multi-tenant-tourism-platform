@@ -3,6 +3,7 @@ import {
   PrismaClient,
   type Accommodation,
   type ActivityLog,
+  type Attraction,
   type ContentApproval,
   type Culinary,
   type Destination,
@@ -18,6 +19,7 @@ import type {
   UserData,
   UserWithPassword,
   DestinationItem,
+  AttractionItem,
   AccommodationItem,
   CulinaryItem,
   VehicleItem,
@@ -304,6 +306,27 @@ function toDestination(row: Destination): DestinationItem {
     ...auditFields(row),
   };
 }
+
+export type AttractionInput = Omit<AttractionItem, "id" | "destinationId">;
+
+function toAttraction(row: Attraction): AttractionItem {
+  return {
+    id: row.id,
+    destinationId: row.destinationId,
+    name: row.name,
+    category: row.category,
+    description: row.description,
+    image: row.image ?? "",
+    ticketPrice: row.ticketPrice.toNumber(),
+    openingHours: row.openingHours ?? "",
+  };
+}
+
+// The list order in the form is the display order.
+const attractionRows = (items: AttractionInput[]) =>
+  items.map((a, i) => ({ ...a, image: a.image || null, openingHours: a.openingHours || null, sortOrder: i }));
+
+const withAttractionCount = { _count: { select: { attractions: true } } } satisfies Prisma.DestinationInclude;
 
 const ACCOMMODATION_FIELDS = [
   "name",
@@ -935,8 +958,8 @@ export const db = {
     return paginate(
       options,
       () => prisma.destination.count({ where }),
-      (range) => prisma.destination.findMany({ where, orderBy: newestFirst, ...range }),
-      toDestination
+      (range) => prisma.destination.findMany({ where, orderBy: newestFirst, include: withAttractionCount, ...range }),
+      (row) => ({ ...toDestination(row), attractionCount: row._count.attractions })
     );
   },
 
@@ -952,22 +975,46 @@ export const db = {
 
   async createDestination(
     data: Omit<DestinationItem, "id" | "createdAt" | "updatedAt" | "createdById" | "updatedById">,
-    userId: string
+    userId: string,
+    attractions: AttractionInput[] = []
   ): Promise<DestinationItem> {
     const row = await prisma.destination.create({
-      data: { ...pick(data, DESTINATION_FIELDS), tenantId: data.tenantId, ...createAudit(data.status, userId) },
+      data: {
+        ...pick(data, DESTINATION_FIELDS),
+        tenantId: data.tenantId,
+        ...createAudit(data.status, userId),
+        attractions: { create: attractionRows(attractions) },
+      },
     });
     return toDestination(row);
   },
 
-  async updateDestination(id: string, data: Partial<DestinationItem>, userId: string): Promise<DestinationItem | null> {
+  /** `attractions`, when given, replaces the destination's whole DTW list. */
+  async updateDestination(
+    id: string,
+    data: Partial<DestinationItem>,
+    userId: string,
+    attractions?: AttractionInput[]
+  ): Promise<DestinationItem | null> {
     const existing = await prisma.destination.findFirst({ where: { id, deletedAt: null }, select: { status: true } });
     if (!existing) return null;
     const row = await prisma.destination.update({
       where: { id },
-      data: { ...pick(data, DESTINATION_FIELDS), ...updateAudit(existing.status, data.status, userId) },
+      data: {
+        ...pick(data, DESTINATION_FIELDS),
+        ...updateAudit(existing.status, data.status, userId),
+        ...(attractions && { attractions: { deleteMany: {}, create: attractionRows(attractions) } }),
+      },
     });
     return toDestination(row);
+  },
+
+  async getAttractions(destinationId: string): Promise<AttractionItem[]> {
+    const rows = await prisma.attraction.findMany({
+      where: { destinationId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+    return rows.map(toAttraction);
   },
 
   async deleteDestination(id: string): Promise<boolean> {

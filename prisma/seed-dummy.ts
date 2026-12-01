@@ -180,7 +180,35 @@ const THEME = {
   streets: ["Jl. Pariwisata", "Jl. Pantai Indah", "Jl. Raya Puncak", "Jl. Keraton", "Jl. Pasar Lama", "Jl. Merdeka"],
   coords: [-7.8, 110.4] as [number, number],
   destination: {
-    kinds: [
+    // Destinations are tourism areas; `kinds` lists the DTW kinds found in each, the first one supplies the area photos.
+    areas: [
+      { prefix: "Kawasan Pesisir", category: "Wisata Bahari & Pesisir", kinds: ["Pantai", "Pulau", "Taman Laut", "Desa Wisata"], blurbs: [
+        "Kawasan pesisir berpasir putih dengan laguna tenang, spot snorkeling, dan kampung nelayan yang ramah.",
+        "Garis pantai panjang berderet pohon kelapa dengan pulau-pulau kecil di lepas pantai dan panorama matahari terbenam.",
+      ] },
+      { prefix: "Kepulauan", category: "Pulau & Taman Laut", kinds: ["Pulau", "Taman Laut", "Pantai"], blurbs: [
+        "Gugusan pulau kecil berair toska yang dijangkau dengan perahu dari dermaga utama.",
+        "Kawasan konservasi laut dengan terumbu karang sehat dan pulau-pulau berpasir putih.",
+      ] },
+      { prefix: "Dataran Tinggi", category: "Pegunungan & Agrowisata", kinds: ["Kebun Teh", "Bukit", "Hutan Pinus", "Air Terjun"], blurbs: [
+        "Kawasan pegunungan berudara sejuk dengan kebun teh, hutan pinus, dan bukit pandang.",
+        "Dataran tinggi berkabut tipis yang cocok untuk trekking, berkemah, dan menikmati matahari terbit.",
+      ] },
+      { prefix: "Kawasan Danau", category: "Danau & Alam Pegunungan", kinds: ["Danau", "Bukit", "Air Terjun", "Desa Wisata"], blurbs: [
+        "Kawasan danau vulkanik yang dikelilingi perbukitan hijau dan desa-desa tradisional.",
+        "Danau tenang berlatar pegunungan dengan dermaga kayu, air terjun, dan jalur sepeda di tepiannya.",
+      ] },
+      { prefix: "Taman Hutan Raya", category: "Hutan & Konservasi", kinds: ["Hutan Pinus", "Air Terjun", "Danau", "Bukit"], blurbs: [
+        "Kawasan hutan lindung dengan jalur trekking, air terjun tersembunyi, dan area berkemah.",
+        "Hutan konservasi yang rindang tempat wisatawan mengenal flora dan fauna khas daerah.",
+      ] },
+      { prefix: "Kawasan Cagar Budaya", category: "Budaya & Sejarah", kinds: ["Candi", "Sanggar Seni", "Desa Wisata"], blurbs: [
+        "Kawasan bersejarah dengan situs purbakala, pertunjukan seni tradisional, dan desa yang masih menjaga adatnya.",
+        "Kawasan warisan budaya yang menyimpan candi kuno, sanggar tari, dan sawah berundak di sekitarnya.",
+      ] },
+    ],
+    names: ["Kencana", "Sekar Arum", "Mutiara", "Pelangi", "Banyu Biru", "Lembayung", "Arum Sari", "Giri Asih", "Watu Gede", "Cemara Sewu"],
+    attractionKinds: [
       { prefix: "Pantai", category: "Pantai & Pesisir", images: IMAGES.beach, blurbs: [
         "Garis pantai landai berpasir putih dengan air jernih yang aman untuk berenang keluarga.",
         "Panorama matahari terbenam dari tepi pantai dengan deretan pohon kelapa yang teduh.",
@@ -221,8 +249,17 @@ const THEME = {
         "Desa wisata dengan sawah berundak, rumah tradisional, dan keramahan warga setempat.",
         "Desa agrowisata tempat pengunjung belajar bertani, membatik, dan memasak masakan lokal.",
       ] },
+      { prefix: "Sanggar Seni", category: "Seni Pertunjukan", images: IMAGES.culture, blurbs: [
+        "Sanggar seni yang menggelar pertunjukan wayang orang dan tari tradisional setiap akhir pekan.",
+        "Panggung seni tradisional tempat wisatawan bisa menonton pertunjukan lalu belajar menari dan menabuh gamelan.",
+      ] },
     ],
-    names: ["Kencana", "Sekar Arum", "Mutiara", "Pelangi", "Banyu Biru", "Lembayung", "Arum Sari", "Giri Asih", "Watu Gede", "Cemara Sewu"],
+    // Neutral names: any DTW kind can carry them (no "Pasir Putih" waterfalls).
+    attractionNames: [
+      "Watu Gede", "Cemara Sewu", "Banyu Biru", "Lembayung", "Sekar Arum", "Mutiara", "Pelangi", "Giri Asih", "Arum Sari", "Kencana",
+      "Tirta Sari", "Pandan Wangi", "Sendang Sari", "Sari Asih", "Wana Asri", "Sumber Asri", "Kembang Arum", "Mekar Sari", "Sido Mulyo", "Jati Luhur",
+    ],
+    attractionPrices: [0, 0, 5_000, 10_000, 15_000, 20_000, 25_000, 35_000, 50_000],
     facilities: ["Area Parkir", "Toilet", "Mushola", "Warung Makan", "Spot Foto", "Gazebo", "Pemandu Lokal", "Toko Cenderamata", "Penyewaan Perlengkapan", "Akses Kursi Roda"],
     details: [
       "Waktu terbaik berkunjung adalah pagi hari sebelum kawasan ramai pengunjung.",
@@ -344,6 +381,7 @@ const rows = {
   users: [] as Prisma.UserCreateManyInput[],
   memberships: [] as { userId: string; tenantId: string; role: Role; createdAt: Date }[],
   destinations: [] as Prisma.DestinationCreateManyInput[],
+  attractions: [] as Prisma.AttractionCreateManyInput[],
   accommodations: [] as Prisma.AccommodationCreateManyInput[],
   culinary: [] as Prisma.CulinaryCreateManyInput[],
   vehicles: [] as Prisma.VehicleCreateManyInput[],
@@ -501,33 +539,64 @@ function generateContent(site: SiteProfile, members: Member[], approvalActive: b
     return { id, tenantId: site.tenantId, ...audit(meta) };
   };
 
-  uniqueNames(t.destination.kinds.map((k) => k.prefix), t.destination.names, ITEMS_PER_MODULE).forEach((name, i) => {
+  uniqueNames(t.destination.areas.map((a) => a.prefix), t.destination.names, ITEMS_PER_MODULE).forEach((name, i) => {
     const base = item("destinations", i, name);
-    const kind = byPrefix(t.destination.kinds, "prefix", name);
-    const blurb = pickOne(kind.blurbs);
-    const [mainImage, ...gallery] = pickImages(kind.images, kind.images.length);
+    const area = byPrefix(t.destination.areas, "prefix", name);
+    const areaName = name.slice(area.prefix.length + 1);
+    const kinds = area.kinds.map((prefix) => t.destination.attractionKinds.find((k) => k.prefix === prefix)!);
+
+    // The first DTW carries the area's name (e.g. "Pantai Kencana" in "Kawasan Pesisir Kencana"); the rest get distinct names.
+    const dtwNames = [areaName, ...shuffled(t.destination.attractionNames.filter((n) => n !== areaName))];
+    const imageOffset = new Map<string, number>();
+    const mix = shuffled(kinds); // later DTW rotate through every kind of the area before repeating one
+    const attractions = Array.from({ length: int(3, 6) }, (_, j) => {
+      const kind = j === 0 ? kinds[0] : mix[(j - 1) % mix.length];
+      // Same-kind DTW in one area cycle through the kind's photos instead of repeating one.
+      const n = imageOffset.get(kind.prefix) ?? Math.floor(imageRandom() * kind.images.length);
+      imageOffset.set(kind.prefix, n + 1);
+      return { kind, name: `${kind.prefix} ${dtwNames[j]}`, image: kind.images[n % kind.images.length] };
+    });
+
+    const blurb = pickOne(area.blurbs);
+    const [mainImage, ...gallery] = pickImages(kinds[0].images, kinds[0].images.length);
     const hasCoordinates = chance(0.8);
     rows.destinations.push({
       ...base,
       name,
       slug: slugify(name),
-      category: kind.category,
+      category: area.category,
       shortDescription: blurb,
-      description: `${name} — ${blurb} ${pickOne(t.destination.details)}`,
+      description: `${name} — ${blurb} Kawasan ini memiliki ${attractions.length} daya tarik wisata, di antaranya ${attractions[0].name} dan ${attractions[1].name}. ${pickOne(t.destination.details)}`,
       address: street(),
       city: city(),
       province: t.province,
       latitude: hasCoordinates ? Number((t.coords[0] + (random() - 0.5) * 0.6).toFixed(5)) : null,
       longitude: hasCoordinates ? Number((t.coords[1] + (random() - 0.5) * 0.6).toFixed(5)) : null,
-      ticketPrice: pickOne([0, 5_000, 10_000, 15_000, 20_000, 25_000, 35_000, 50_000, 75_000, 100_000]),
+      ticketPrice: pickOne([0, 5_000, 10_000, 15_000, 20_000, 25_000]),
       openingHours: pickOne(OPENING_HOURS),
       facilities: pickSome(t.destination.facilities, 3, 6),
       mainImage,
       gallery: gallery.slice(0, int(0, gallery.length)),
       whatsappNumber: phone(),
       isFeatured: base.status === "PUBLISHED" && chance(0.2),
-      seoTitle: chance(0.5) ? `${name} — Info Tiket, Jam Buka & Fasilitas` : null,
+      seoTitle: chance(0.5) ? `${name} — Daya Tarik Wisata, Tiket & Fasilitas` : null,
       seoDescription: chance(0.5) ? blurb : null,
+    });
+
+    attractions.forEach(({ kind, name: attractionName, image }, j) => {
+      rows.attractions.push({
+        id: `${base.id.replace("dmy-dest-", "dmy-dtw-")}-${j + 1}`,
+        destinationId: base.id,
+        name: attractionName,
+        category: kind.category,
+        description: pickOne(kind.blurbs),
+        image,
+        ticketPrice: pickOne(t.destination.attractionPrices),
+        openingHours: pickOne(OPENING_HOURS),
+        sortOrder: j,
+        createdAt: base.createdAt,
+        updatedAt: base.updatedAt,
+      });
     });
   });
 
@@ -709,6 +778,7 @@ async function resetDummyData() {
         where: { OR: [{ id: dummy }, { requestedById: dummy }, { entityId: dummy }] },
       })
     ).count,
+    attractions: (await prisma.attraction.deleteMany({ where: { destination: content } })).count,
     destinations: (await prisma.destination.deleteMany({ where: content })).count,
     accommodations: (await prisma.accommodation.deleteMany({ where: content })).count,
     culinary: (await prisma.culinary.deleteMany({ where: content })).count,
@@ -763,6 +833,7 @@ async function main() {
       })
     ).count,
     destinations: (await prisma.destination.createMany({ data: rows.destinations, ...skip })).count,
+    attractions: (await prisma.attraction.createMany({ data: rows.attractions, ...skip })).count,
     accommodations: (await prisma.accommodation.createMany({ data: rows.accommodations, ...skip })).count,
     culinary: (await prisma.culinary.createMany({ data: rows.culinary, ...skip })).count,
     vehicles: (await prisma.vehicle.createMany({ data: rows.vehicles, ...skip })).count,

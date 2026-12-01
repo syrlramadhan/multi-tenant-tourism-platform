@@ -21,6 +21,7 @@ export default async function EditDestinationPage({
   const publisher = destination.publishedById
     ? await db.getUserById(destination.publishedById)
     : null;
+  const attractions = await db.getAttractions(destination.id);
 
   const attribution = {
     createdByName: creator?.name || "Pengguna Terdaftar",
@@ -34,5 +35,12 @@ export default async function EditDestinationPage({
     publishedAt: destination.publishedAt,
   };
 
-  return <DestinationForm web={web} initialData={destination} attribution={attribution} />;
+  return (
+    <DestinationForm
+      web={web}
+      initialData={destination}
+      initialAttractions={attractions}
+      attribution={attribution}
+    />
+  );
 }

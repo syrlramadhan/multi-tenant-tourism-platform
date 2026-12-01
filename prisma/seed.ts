@@ -3,6 +3,7 @@ import {
   INITIAL_ACCOMMODATIONS,
   INITIAL_ACTIVITY_LOGS,
   INITIAL_APPROVALS,
+  INITIAL_ATTRACTIONS,
   INITIAL_CULINARIES,
   INITIAL_DESTINATIONS,
   INITIAL_DOCUMENTATIONS,
@@ -33,7 +34,13 @@ async function main() {
     skipDuplicates: true,
   });
 
-  await prisma.destination.createMany({ data: INITIAL_DESTINATIONS, skipDuplicates: true });
+  // Upserted, so a re-run also brings existing demo destinations and their DTW up to date.
+  for (const destination of INITIAL_DESTINATIONS) {
+    await prisma.destination.upsert({ where: { id: destination.id }, create: destination, update: destination });
+  }
+  for (const attraction of INITIAL_ATTRACTIONS) {
+    await prisma.attraction.upsert({ where: { id: attraction.id }, create: attraction, update: attraction });
+  }
   await prisma.accommodation.createMany({ data: INITIAL_ACCOMMODATIONS, skipDuplicates: true });
   await prisma.culinary.createMany({ data: INITIAL_CULINARIES, skipDuplicates: true });
   await prisma.vehicle.createMany({ data: INITIAL_VEHICLES.map((v) => omit(v, ["name"])), skipDuplicates: true });

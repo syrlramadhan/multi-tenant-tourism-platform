@@ -14,6 +14,7 @@ import {
   Languages,
   Award,
   CalendarDays,
+  Landmark,
 } from "lucide-react";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
@@ -322,6 +323,12 @@ export default async function PublicWebPage({
                           <MapPin className="h-3.5 w-3.5 text-[#533afd]" />
                           <span>{d.city}, {d.province}</span>
                         </div>
+                        {d.attractionCount ? (
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#64748d]">
+                            <Landmark className="h-3.5 w-3.5 text-[#533afd]" />
+                            <span>{d.attractionCount} Daya Tarik Wisata (DTW)</span>
+                          </div>
+                        ) : null}
 
                         {/* Uploader Attribution in Destination Card */}
                         <div className="pt-2.5 mt-2 border-t border-[#e3e8ee]/70 flex items-center justify-between text-xs">

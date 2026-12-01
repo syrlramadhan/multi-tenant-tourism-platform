@@ -79,6 +79,20 @@ export interface DestinationItem {
   createdAt: string;
   updatedAt: string;
   publishedAt?: string;
+  /** Only filled by list queries that count DTW. */
+  attractionCount?: number;
+}
+
+/** DTW (Daya Tarik Wisata) inside a destination. */
+export interface AttractionItem {
+  id: string;
+  destinationId: string;
+  name: string;
+  category: string;
+  description: string;
+  image: string;
+  ticketPrice: number;
+  openingHours: string;
 }
 
 export interface AccommodationItem {
@@ -469,11 +483,11 @@ export const INITIAL_DESTINATIONS: DestinationItem[] = [
   {
     id: "dest-1",
     tenantId: "tenant-a",
-    name: "Pantai Pasir Putih Tanjung Karang",
-    slug: "pantai-pasir-putih-tanjung-karang",
-    category: "Pantai & Pesisir",
-    shortDescription: "Garis pantai berpasir halus dengan laguna air jernih cocok untuk renang keluarga.",
-    description: "Pantai Tanjung Karang menawarkan hamparan pasir putih bersih membentang sepanjang 2 kilometer. Air lautnya yang tenang diapit oleh tebing kapur menjadikannya lokasi sempurna untuk snorkeling dan menyaksikan matahari terbenam spektakuler.",
+    name: "Kawasan Pesisir Tanjung Karang",
+    slug: "kawasan-pesisir-tanjung-karang",
+    category: "Wisata Bahari & Pesisir",
+    shortDescription: "Kawasan pesisir berpasir putih dengan laguna jernih, tebing kapur, dan kampung nelayan yang ramah.",
+    description: "Kawasan Pesisir Tanjung Karang membentang sepanjang 2 kilometer di sisi barat Kepulauan Nusantara. Wisatawan dapat berenang di pantai berpasir putih, ber-snorkeling di laguna yang terlindung karang, menikmati matahari terbenam dari tebing kapur, lalu mencicipi hidangan laut segar di kampung nelayan. Semua daya tarik wisata di kawasan ini dapat dijangkau dengan berjalan kaki atau sepeda sewaan.",
     address: "Jl. Bahari Indah No. 45, Desa Tanjung",
     city: "Pesisir Barat",
     province: "Kepulauan Nusantara",
@@ -500,11 +514,11 @@ export const INITIAL_DESTINATIONS: DestinationItem[] = [
   {
     id: "dest-2",
     tenantId: "tenant-a",
-    name: "Taman Laut Karang Biru",
-    slug: "taman-laut-karang-biru",
-    category: "Wisata Bahari & Diving",
-    shortDescription: "Surga bawah laut dengan terumbu karang hidup dan habitat penyu hijau ramah.",
-    description: "Kawasan konservasi laut dengan visibilitas air hingga 25 meter. Wisatawan dapat menjelajahi taman karang lunak, berenang bersama kura-kura laut, dan menjelajahi spot bangkai kapal kuno yang kini menjadi rumah bagi ribuan ikan tropis warna-warni.",
+    name: "Kepulauan Karang Biru",
+    slug: "kepulauan-karang-biru",
+    category: "Pulau & Taman Laut",
+    shortDescription: "Gugusan pulau kecil dengan taman laut, penangkaran penyu, dan spot menyelam bangkai kapal.",
+    description: "Kepulauan Karang Biru adalah kawasan konservasi laut dengan jarak pandang air hingga 25 meter. Dari Dermaga 3, speedboat mengantar wisatawan ke taman karang, pulau penangkaran penyu, gosong pasir yang muncul saat air surut, dan spot menyelam bangkai kapal tua yang kini menjadi rumah bagi ribuan ikan tropis.",
     address: "Dermaga 3 Kepulauan Biru",
     city: "Kepulauan Bahari",
     province: "Kepulauan Nusantara",
@@ -526,11 +540,11 @@ export const INITIAL_DESTINATIONS: DestinationItem[] = [
   {
     id: "dest-3",
     tenantId: "tenant-b",
-    name: "Puncak Kebun Teh Halimun",
-    slug: "puncak-kebun-teh-halimun",
+    name: "Dataran Tinggi Halimun",
+    slug: "dataran-tinggi-halimun",
     category: "Pegunungan & Agrowisata",
-    shortDescription: "Panorama permadani hijau kebun teh di ketinggian 1.600 mdpl dengan udara sejuk.",
-    description: "Perkebunan teh warisan kolonial yang masih aktif dengan rute tea walk menyegarkan. Pengunjung dapat menikmati sensasi memetik pucuk teh segar di pagi hari serta mencicipi seduhan teh artisan langsung di cafe kaca tepi bukit.",
+    shortDescription: "Kawasan pegunungan sejuk di ketinggian 1.600 mdpl dengan kebun teh, hutan pinus, dan air terjun.",
+    description: "Dataran Tinggi Halimun dikenal dengan udara sejuk dan kabut tipis yang turun setiap sore. Kawasan ini memadukan perkebunan teh warisan kolonial, hutan pinus untuk berkemah, air terjun di dasar lembah, dan bukit pandang untuk menyaksikan matahari terbit di atas lautan awan.",
     address: "Jl. Dataran Tinggi No. 88, Puncak Halimun",
     city: "Puncak Highland",
     province: "Jawa Pegunungan",
@@ -552,11 +566,11 @@ export const INITIAL_DESTINATIONS: DestinationItem[] = [
   {
     id: "dest-4",
     tenantId: "tenant-c",
-    name: "Candi Agung Prambanan Raya",
-    slug: "candi-agung-prambanan-raya",
+    name: "Kawasan Cagar Budaya Prambanan Raya",
+    slug: "kawasan-cagar-budaya-prambanan-raya",
     category: "Cagar Budaya & Sejarah",
-    shortDescription: "Kompleks candi megah abad ke-9 bercorak arsitektur klasik relief Ramayana.",
-    description: "Situs warisan dunia yang menyimpan keajaiban teknologi dan seni pahat kuno. Di malam bulan purnama, panggung terbuka candi menyajikan sendratari megah dengan tata cahaya artistik yang memukau ribuan penonton dunia.",
+    shortDescription: "Kawasan situs abad ke-9 dengan kompleks candi megah, sendratari, dan desa wisata di sekitarnya.",
+    description: "Kawasan Cagar Budaya Prambanan Raya menyimpan jejak peradaban abad ke-9 di dataran subur kaki gunung. Wisatawan dapat menjelajahi kompleks candi utama dan candi bertingkat di atas bukit, menonton sendratari Ramayana dan wayang orang, lalu bersepeda menyusuri sawah berundak di desa wisata sekitarnya.",
     address: "Jl. Raya Sejarah Km 16, Kompleks Candi",
     city: "Kota Pusaka",
     province: "Daerah Tradisi",
@@ -575,6 +589,157 @@ export const INITIAL_DESTINATIONS: DestinationItem[] = [
     updatedAt: "2026-11-14T08:00:00Z",
     publishedAt: "2026-11-14T08:00:00Z",
   },
+];
+
+// DTW of the base destinations, in display order; ids are "dtw-<destination number>-<position>".
+const dtw = (destinationId: string, items: Omit<AttractionItem, "id" | "destinationId">[]) =>
+  items.map((item, i) => ({ ...item, id: `dtw-${destinationId.slice("dest-".length)}-${i + 1}`, destinationId, sortOrder: i }));
+
+export const INITIAL_ATTRACTIONS = [
+  ...dtw("dest-1", [
+    {
+      name: "Pantai Pasir Putih Tanjung Karang",
+      category: "Pantai & Pesisir",
+      description: "Hamparan pasir putih sepanjang 2 kilometer dengan air laut tenang yang aman untuk berenang dan bermain bersama keluarga.",
+      image: "https://images.unsplash.com/photo-1519046904884-53103b34b206?w=800&auto=format&fit=crop&q=80",
+      ticketPrice: 0,
+      openingHours: "06:00 - 18:30 WIB",
+    },
+    {
+      name: "Laguna Biru Tanjung",
+      category: "Wisata Bahari & Snorkeling",
+      description: "Laguna dangkal berair biru toska yang terlindung karang, cocok untuk snorkeling pemula dan berkano.",
+      image: "/images/seed/taman-laut-1.webp",
+      ticketPrice: 15000,
+      openingHours: "07:00 - 17:00 WIB",
+    },
+    {
+      name: "Tebing Kapur Batu Layar",
+      category: "Panorama & Gardu Pandang",
+      description: "Gardu pandang di atas tebing kapur untuk menikmati matahari terbenam di atas laut lepas.",
+      image: "https://images.unsplash.com/photo-1473186578172-c141e6798cf4?w=800&auto=format&fit=crop&q=80",
+      ticketPrice: 5000,
+      openingHours: "15:00 - 19:00 WIB",
+    },
+    {
+      name: "Kampung Nelayan Tanjung",
+      category: "Desa Wisata",
+      description: "Kampung nelayan tradisional tempat wisatawan melihat jukung bersandar, membeli ikan segar, dan mencicipi ikan bakar khas pesisir.",
+      image: "/images/seed/perahu-1.webp",
+      ticketPrice: 0,
+      openingHours: "07:00 - 21:00 WIB",
+    },
+  ]),
+  ...dtw("dest-2", [
+    {
+      name: "Taman Laut Karang Biru",
+      category: "Wisata Bahari & Snorkeling",
+      description: "Taman karang lunak yang dangkal dengan ikan warna-warni dan penyu hijau, cocok untuk snorkeling dan menyelam pemula.",
+      image: "/images/seed/taman-laut-2.webp",
+      ticketPrice: 0,
+      openingHours: "08:00 - 16:00 WIB",
+    },
+    {
+      name: "Pulau Penyu",
+      category: "Konservasi",
+      description: "Pulau penangkaran penyu hijau tempat wisatawan dapat ikut melepas tukik ke laut bersama petugas konservasi.",
+      image: "/images/seed/pulau-2.webp",
+      ticketPrice: 20000,
+      openingHours: "08:00 - 15:00 WIB",
+    },
+    {
+      name: "Gosong Pasir Timbul",
+      category: "Pulau Eksotis",
+      description: "Hamparan pasir putih di tengah laut yang hanya muncul saat air surut, favorit untuk berfoto dan bersantai.",
+      image: "/images/seed/pulau-3.webp",
+      ticketPrice: 0,
+      openingHours: "Saat air surut",
+    },
+    {
+      name: "Spot Diving Bangkai Kapal",
+      category: "Wisata Minat Khusus",
+      description: "Bangkai kapal tua di kedalaman 12-18 meter yang kini ditumbuhi karang; khusus penyelam bersertifikat dengan pemandu.",
+      image: "/images/seed/taman-laut-3.webp",
+      ticketPrice: 150000,
+      openingHours: "08:00 - 14:00 WIB",
+    },
+  ]),
+  ...dtw("dest-3", [
+    {
+      name: "Kebun Teh Halimun",
+      category: "Agrowisata",
+      description: "Jalur tea walk di antara perdu teh dengan kesempatan memetik pucuk teh bersama petani dan mencicipi teh di kafe tepi bukit.",
+      image: "/images/seed/kebun-teh-2.webp",
+      ticketPrice: 15000,
+      openingHours: "07:00 - 17:00 WIB",
+    },
+    {
+      name: "Curug Halimun",
+      category: "Air Terjun & Sungai",
+      description: "Air terjun setinggi 40 meter di dasar lembah, dicapai lewat jalur trekking teduh sekitar 20 menit.",
+      image: "/images/seed/air-terjun-1.webp",
+      ticketPrice: 10000,
+      openingHours: "08:00 - 16:00 WIB",
+    },
+    {
+      name: "Hutan Pinus Cemara Sewu",
+      category: "Hutan & Konservasi",
+      description: "Hutan pinus rindang dengan area berkemah, ayunan kayu, dan jalur sepeda santai.",
+      image: "/images/seed/hutan-pinus-1.webp",
+      ticketPrice: 10000,
+      openingHours: "06:00 - 18:00 WIB",
+    },
+    {
+      name: "Bukit Sunrise Halimun",
+      category: "Pegunungan & Panorama",
+      description: "Bukit pandang untuk menyaksikan matahari terbit di atas lautan awan; datanglah sebelum pukul 05.00.",
+      image: "/images/seed/bukit-1.webp",
+      ticketPrice: 5000,
+      openingHours: "04:00 - 10:00 WIB",
+    },
+  ]),
+  ...dtw("dest-4", [
+    {
+      name: "Candi Agung Prambanan Raya",
+      category: "Cagar Budaya & Sejarah",
+      description: "Kompleks candi utama dengan relief kisah Ramayana yang masih terawat; tersedia pemandu sejarah berlisensi.",
+      image: "/images/seed/candi-1.webp",
+      ticketPrice: 0,
+      openingHours: "07:30 - 17:30 WIB",
+    },
+    {
+      name: "Candi Bukit Sewu",
+      category: "Cagar Budaya & Sejarah",
+      description: "Candi Buddha bertingkat di atas bukit dengan deretan stupa dan relief kehidupan, indah saat matahari terbit.",
+      image: "/images/seed/candi-2.webp",
+      ticketPrice: 50000,
+      openingHours: "06:00 - 17:00 WIB",
+    },
+    {
+      name: "Panggung Terbuka Sendratari Ramayana",
+      category: "Seni Pertunjukan",
+      description: "Sendratari kisah Ramayana di panggung terbuka berlatar candi, digelar setiap malam bulan purnama.",
+      image: "/images/seed/budaya-2.webp",
+      ticketPrice: 150000,
+      openingHours: "19:30 - 21:30 WIB",
+    },
+    {
+      name: "Gedung Kesenian Wayang Orang",
+      category: "Seni Pertunjukan",
+      description: "Gedung pertunjukan wayang orang yang membawakan lakon Mahabharata dan Ramayana setiap malam.",
+      image: "/images/seed/budaya-1.webp",
+      ticketPrice: 25000,
+      openingHours: "20:00 - 22:00 WIB",
+    },
+    {
+      name: "Desa Wisata Sawah Pusaka",
+      category: "Desa Wisata",
+      description: "Desa agraris dengan sawah berundak tempat wisatawan belajar menanam padi dan bersepeda keliling kampung.",
+      image: "/images/seed/desa-wisata-1.webp",
+      ticketPrice: 10000,
+      openingHours: "07:00 - 17:00 WIB",
+    },
+  ]),
 ];
 
 export const INITIAL_ACCOMMODATIONS: AccommodationItem[] = [
@@ -888,7 +1053,7 @@ export const INITIAL_APPROVALS: ContentApprovalItem[] = [
     tenantId: "tenant-a",
     entityType: "destinations",
     entityId: "dest-2",
-    title: "Taman Laut Karang Biru",
+    title: "Kepulauan Karang Biru",
     requestedById: "user-author-a",
     reviewedById: "user-admin-a",
     status: "APPROVED",
@@ -905,7 +1070,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLogItem[] = [
     action: "PUBLISH_CONTENT",
     entityType: "Destination",
     entityId: "dest-1",
-    description: "Mempublikasikan destinasi baru: Pantai Pasir Putih Tanjung Karang",
+    description: "Mempublikasikan destinasi baru: Kawasan Pesisir Tanjung Karang",
     createdAt: "2026-11-17T08:30:00Z",
   },
   {
@@ -915,7 +1080,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLogItem[] = [
     action: "CREATE_CONTENT",
     entityType: "Destination",
     entityId: "dest-2",
-    description: "Membuat draft destinasi: Taman Laut Karang Biru",
+    description: "Membuat draft destinasi: Kepulauan Karang Biru",
     createdAt: "2026-11-16T10:15:00Z",
   },
   {
@@ -925,7 +1090,7 @@ export const INITIAL_ACTIVITY_LOGS: ActivityLogItem[] = [
     action: "APPROVE_CONTENT",
     entityType: "Destination",
     entityId: "dest-2",
-    description: "Menyetujui permohonan publikasi konten Taman Laut Karang Biru",
+    description: "Menyetujui permohonan publikasi konten Kepulauan Karang Biru",
     createdAt: "2026-11-16T15:00:00Z",
   },
   {

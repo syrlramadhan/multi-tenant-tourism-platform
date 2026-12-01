@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hasTenantAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { parseAttractions } from "@/lib/attraction-input";
 
 export async function GET(
   request: Request,
@@ -47,8 +48,16 @@ export async function PUT(
       return NextResponse.json({ error: "Anda tidak memiliki akses ke website ini." }, { status: 403 });
     }
 
+    // Requests without `attractions` (e.g. status-only updates) leave the DTW list untouched.
+    let attractions;
+    if (body.attractions !== undefined) {
+      const parsed = parseAttractions(body.attractions);
+      if (!parsed.data) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      attractions = parsed.data;
+    }
+
     // Server-side update: strictly updates updatedById to sessionUser.userId
-    const updated = await db.updateDestination(id, body, sessionUser.userId);
+    const updated = await db.updateDestination(id, body, sessionUser.userId, attractions);
 
     // Activity log
     await db.logActivity({
