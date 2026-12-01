@@ -4,6 +4,7 @@ import { db, prisma } from "../lib/db";
 import { authenticate } from "../lib/auth";
 import { normalizeWhatsAppNumber, getWhatsAppUrl } from "../lib/utils";
 import { getWebSlugFromTenantId, resolveTenantFromWebParam } from "../lib/tenant/resolver";
+import { parseLecturerInput } from "../lib/lecturer-input";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -14,12 +15,14 @@ const cleanupIds = {
   approvalIds: [] as string[],
   logIds: [] as string[],
   logEntityIds: [] as string[],
+  lecturerIds: [] as string[],
 };
 
 async function cleanup() {
   await prisma.activityLog.deleteMany({
     where: { OR: [{ id: { in: cleanupIds.logIds } }, { entityId: { in: cleanupIds.logEntityIds } }] },
   });
+  await prisma.lecturer.deleteMany({ where: { id: { in: cleanupIds.lecturerIds } } });
   await prisma.contentApproval.deleteMany({ where: { id: { in: cleanupIds.approvalIds } } });
   await prisma.destination.deleteMany({ where: { id: { in: cleanupIds.destinationIds } } });
   await prisma.user.deleteMany({ where: { id: { in: cleanupIds.userIds } } });
@@ -406,6 +409,33 @@ async function runTestSuite() {
     await db.updatePasswordHash(created.user!.id, bcrypt.hashSync("SandiBaru2026", 8));
     assert.strictEqual((await authenticate(nim, "SandiBaru2026")).success, true);
     assert.strictEqual((await authenticate(nim, "Sementara123!")).success, false);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 12. Lecturers: global list (no tenant), validated input
+  // ---------------------------------------------------------------------------
+  await testAsync("12. Data Dosen: CRUD global & validasi input", async () => {
+    assert.strictEqual(parseLecturerInput({ name: "  " }).error, "Nama dosen wajib diisi.");
+    assert.ok(parseLecturerInput({ name: "A", email: "bukan-email" }).error);
+    assert.ok(parseLecturerInput({ name: "A", photoUrl: "javascript:alert(1)" }).error);
+    assert.ok(parseLecturerInput({ name: "A", photoUrl: "//evil.example/x.jpg" }).error);
+    assert.ok(parseLecturerInput({ name: "A".repeat(121) }).error);
+
+    const { data } = parseLecturerInput({ name: ` Dosen Uji ${runId} `, nidn: "0912345678", email: "dosen@kampus.ac.id" });
+    assert.strictEqual(data?.name, `Dosen Uji ${runId}`);
+
+    const created = await db.createLecturer(data!);
+    cleanupIds.lecturerIds.push(created.id);
+    assert.strictEqual(created.position, undefined);
+    assert.ok((await db.getLecturers()).some((l) => l.id === created.id));
+
+    const updated = await db.updateLecturer(created.id, { ...data!, position: "Dosen Pengampu", email: "" });
+    assert.strictEqual(updated?.position, "Dosen Pengampu");
+    assert.strictEqual(updated?.email, undefined);
+
+    assert.ok(await db.deleteLecturer(created.id));
+    assert.strictEqual(await db.deleteLecturer(created.id), null);
+    assert.strictEqual(await db.updateLecturer(created.id, data!), null);
   });
 
   console.log("\n==========================================================");

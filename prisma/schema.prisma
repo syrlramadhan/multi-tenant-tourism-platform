@@ -621,3 +621,18 @@ model ContentApproval {
   @@index([status])
   @@map("content_approvals")
 }
+
+// Global list managed by superadmins and shown on every website; not tied to a tenant or tourism content.
+model Lecturer {
+  id        String   @id @default(cuid())
+  name      String
+  nidn      String?
+  position  String?
+  expertise String?
+  email     String?
+  photoUrl  String?  @map("photo_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("lecturers")
+}

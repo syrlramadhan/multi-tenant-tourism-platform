@@ -238,6 +238,19 @@ export interface ActivityLogItem {
   createdAt: string;
 }
 
+/** Global (not per website); managed by superadmins. */
+export interface LecturerItem {
+  id: string;
+  name: string;
+  nidn?: string;
+  position?: string;
+  expertise?: string;
+  email?: string;
+  photoUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ContentApprovalItem {
   id: string;
   tenantId: string;

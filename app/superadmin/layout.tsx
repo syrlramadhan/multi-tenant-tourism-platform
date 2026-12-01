@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   KeyRound,
+  GraduationCap,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getWebSlugFromTenantId } from "@/lib/tenant/web-slugs";
@@ -38,6 +39,7 @@ export default async function SuperadminLayout({
     { label: "Feature Matrix (Modul ON/OFF)", href: "/superadmin/features", icon: Sliders },
     { label: "Semua Konten Tenant", href: "/superadmin/contents", icon: FileText },
     { label: "Log Audit Sistem", href: "/superadmin/activity-logs", icon: History },
+    { label: "Data Dosen", href: "/superadmin/dosen", icon: GraduationCap },
     { label: "Akun Saya & Kata Sandi", href: "/superadmin/akun", icon: KeyRound },
   ];
 

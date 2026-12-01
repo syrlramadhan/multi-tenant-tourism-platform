@@ -9,6 +9,7 @@ import {
   type Documentation,
   type Fashion,
   type Grocery,
+  type Lecturer,
   type TourGuide,
   type Vehicle,
 } from "@prisma/client";
@@ -26,6 +27,7 @@ import type {
   DocumentationItem,
   ContentApprovalItem,
   ActivityLogItem,
+  LecturerItem,
 } from "./mock-data";
 
 function createPrismaClient() {
@@ -540,6 +542,31 @@ function toActivityLog(row: ActivityLog): ActivityLogItem {
     createdAt: iso(row.createdAt),
   };
 }
+
+export type LecturerInput = Pick<LecturerItem, "name" | "nidn" | "position" | "expertise" | "email" | "photoUrl">;
+
+function toLecturer(row: Lecturer): LecturerItem {
+  return {
+    id: row.id,
+    name: row.name,
+    nidn: row.nidn ?? undefined,
+    position: row.position ?? undefined,
+    expertise: row.expertise ?? undefined,
+    email: row.email ?? undefined,
+    photoUrl: row.photoUrl ?? undefined,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+const lecturerData = (data: LecturerInput) => ({
+  name: data.name,
+  nidn: data.nidn || null,
+  position: data.position || null,
+  expertise: data.expertise || null,
+  email: data.email || null,
+  photoUrl: data.photoUrl || null,
+});
 
 // content_approvals stores only entity references; titles come from the referenced content.
 const titleLookups: Record<ContentModuleName, (ids: string[]) => Promise<{ id: string; title: string }[]>> = {
@@ -1423,6 +1450,27 @@ export const db = {
     });
 
     return toApproval(row, title);
+  },
+
+  // ---------------------------------------------------------------------------
+  // LECTURERS (global, superadmin-managed)
+  // ---------------------------------------------------------------------------
+  async getLecturers(): Promise<LecturerItem[]> {
+    return (await prisma.lecturer.findMany({ orderBy: oldestFirst })).map(toLecturer);
+  },
+
+  async createLecturer(data: LecturerInput): Promise<LecturerItem> {
+    return toLecturer(await prisma.lecturer.create({ data: lecturerData(data) }));
+  },
+
+  async updateLecturer(id: string, data: LecturerInput): Promise<LecturerItem | null> {
+    const row = await nullIfMissing(prisma.lecturer.update({ where: { id }, data: lecturerData(data) }));
+    return row ? toLecturer(row) : null;
+  },
+
+  async deleteLecturer(id: string): Promise<LecturerItem | null> {
+    const row = await nullIfMissing(prisma.lecturer.delete({ where: { id } }));
+    return row ? toLecturer(row) : null;
   },
 
   // ---------------------------------------------------------------------------

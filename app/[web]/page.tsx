@@ -176,6 +176,9 @@ export default async function PublicWebPage({
                 Pemandu
               </a>
             )}
+            <Link href={`/${web}/dosen`} className="hover:text-[#533afd] transition-colors">
+              Dosen
+            </Link>
           </div>
 
           <div className="flex items-center gap-3">
