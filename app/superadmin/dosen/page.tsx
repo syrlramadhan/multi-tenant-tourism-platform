@@ -21,7 +21,7 @@ export default async function SuperadminLecturersPage() {
             <h1 className="text-2xl font-light tracking-tight text-[#0d253d]">Data Dosen</h1>
           </div>
           <p className="text-xs text-[#64748d]">
-            Ditampilkan pada menu &quot;Dosen&quot; di kelima website. Data ini berdiri sendiri dan tidak terkait dengan konten wisata maupun halaman lain.
+            Ditampilkan pada bagian &quot;Dosen&quot; di halaman utama kelima website. Data ini berdiri sendiri dan tidak terkait dengan konten wisata.
           </p>
         </div>
       </div>

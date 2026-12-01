@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
+import { LecturerPhoto } from "@/components/shared/lecturer-photo";
 import { PaginationBar } from "@/components/ui/pagination";
 import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
 
@@ -65,8 +66,8 @@ export default async function PublicWebPage({
     pageSize: SECTION_PAGE_SIZE[section],
   });
 
-  // Retrieve published content for this tenant
-  const [allUsers, destinationPage, accommodationPage, culinaryPage, vehiclePage, fashionPage, tourGuidePage] =
+  // Retrieve published content for this tenant (lecturers are one global list, the same on every website)
+  const [allUsers, destinationPage, accommodationPage, culinaryPage, vehiclePage, fashionPage, tourGuidePage, lecturers] =
     await Promise.all([
       db.getUsers(),
       db.getDestinationsPage(publishedPage("destinasi")),
@@ -75,6 +76,7 @@ export default async function PublicWebPage({
       db.getVehiclesPage(publishedPage("kendaraan")),
       db.getFashionPage(publishedPage("fashion")),
       db.getTourGuidesPage(publishedPage("tour-guides")),
+      db.getLecturers(),
     ]);
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   const destinations = destinationPage.items;
@@ -176,9 +178,9 @@ export default async function PublicWebPage({
                 Pemandu
               </a>
             )}
-            <Link href={`/${web}/dosen`} className="hover:text-[#533afd] transition-colors">
+            <a href="#dosen" className="hover:text-[#533afd] transition-colors">
               Dosen
-            </Link>
+            </a>
           </div>
 
           <div className="flex items-center gap-3">
@@ -671,6 +673,54 @@ export default async function PublicWebPage({
             )}
           </section>
         )}
+
+        {/* SECTION 7: DOSEN (managed by superadmins, not tied to this website's content) */}
+        <section id="dosen" className="max-w-7xl mx-auto px-6 space-y-4">
+          <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+            Dosen
+          </span>
+          <h2 className="text-xl font-light text-[#0d253d]">Daftar Dosen</h2>
+
+          {lecturers.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {lecturers.map((lecturer) => (
+                <div
+                  key={lecturer.id}
+                  className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-start gap-3"
+                >
+                  <LecturerPhoto
+                    name={lecturer.name}
+                    photoUrl={lecturer.photoUrl}
+                    className="w-14 h-14 text-sm border-2 border-white shadow-sm"
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <h4 className="text-xs font-medium text-[#0d253d]">{lecturer.name}</h4>
+                    {lecturer.position && (
+                      <span className="text-[11px] text-[#64748d] block">{lecturer.position}</span>
+                    )}
+                    {lecturer.expertise && (
+                      <span className="text-[10px] text-[#533afd] font-medium block">{lecturer.expertise}</span>
+                    )}
+                    {lecturer.nidn && (
+                      <span className="text-[10px] text-[#64748d] block">NIDN/NIP: {lecturer.nidn}</span>
+                    )}
+                    {lecturer.email && (
+                      <a
+                        href={`mailto:${lecturer.email}`}
+                        className="inline-flex items-center gap-1 text-[10px] text-[#533afd] hover:underline max-w-full"
+                      >
+                        <Mail className="h-3 w-3 flex-shrink-0" />
+                        <span className="truncate">{lecturer.email}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#64748d]">Belum ada data dosen.</p>
+          )}
+        </section>
       </main>
 
       {/* Site-Wide Footer */}
