@@ -17,6 +17,7 @@ import {
   type ContentModuleKey,
 } from "../lib/content-modules";
 import { CONTENT_STORES } from "../lib/content-module-db";
+import { DEVELOPER_USER_ID } from "../lib/db/mock-data";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -110,6 +111,11 @@ async function runTestSuite() {
     const developerLogin = await authenticate("developer@tourism.id", "password123");
     assert.strictEqual(developerLogin.success, true);
     assert.strictEqual(developerLogin.user?.isSuperadmin, true);
+
+    // The developer account can log in but never shows up in user lists.
+    assert.ok(!(await db.getUsers()).some((u) => u.id === DEVELOPER_USER_ID || u.email === "developer@tourism.id"));
+    assert.ok((await db.getUsers()).some((u) => u.email === "superadmin@tourism.id"));
+    assert.ok(await db.getUserById(DEVELOPER_USER_ID));
 
     const adminLogin = await authenticate("syahrul@wisata-a.com", "password123");
     assert.strictEqual(adminLogin.success, true);

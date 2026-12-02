@@ -11,14 +11,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { INITIAL_TENANTS } from "../lib/db/mock-data";
+import { DEVELOPER_USER_ID as DEVELOPER_ID, INITIAL_TENANTS } from "../lib/db/mock-data";
 import { seedWebsites } from "./seed-common";
 
 const prisma = new PrismaClient();
 
 const USERS_FILE = path.resolve(process.env.SEED_USERS_FILE || "prisma/data/upw26-users.json");
 const USER_QUOTA = 30;
-const DEVELOPER_ID = "user-developer";
 // Students have no e-mail address; the reserved .invalid TLD can never receive mail.
 const PLACEHOLDER_EMAIL_DOMAIN = "mahasiswa.invalid";
 

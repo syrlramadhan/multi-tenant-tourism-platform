@@ -285,6 +285,9 @@ export interface ContentApprovalItem {
 // Generate shared default password hash for "password123"
 const DEFAULT_PASSWORD_HASH = bcrypt.hashSync("password123", 8);
 
+/** Support account for the superadmin's password recovery: can log in, but is hidden from every user list. */
+export const DEVELOPER_USER_ID = "user-developer";
+
 // Every website uses the same template; only the name differs.
 function website(code: string, name: string, contactPhone: string): TenantData {
   return {
@@ -346,7 +349,7 @@ export const INITIAL_USERS: UserWithPassword[] = [
     createdAt: "2026-11-01T08:00:00Z",
   },
   {
-    id: "user-developer",
+    id: DEVELOPER_USER_ID,
     name: "Developer",
     email: "developer@tourism.id",
     passwordHash: DEFAULT_PASSWORD_HASH,

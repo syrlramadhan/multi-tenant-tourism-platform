@@ -14,22 +14,23 @@ import {
   type TourGuide,
   type Vehicle,
 } from "@prisma/client";
-import type {
-  TenantData,
-  UserData,
-  UserWithPassword,
-  DestinationItem,
-  AttractionItem,
-  AccommodationItem,
-  CulinaryItem,
-  VehicleItem,
-  FashionItem,
-  TourGuideItem,
-  GroceryItem,
-  DocumentationItem,
-  ContentApprovalItem,
-  ActivityLogItem,
-  LecturerItem,
+import {
+  DEVELOPER_USER_ID,
+  type TenantData,
+  type UserData,
+  type UserWithPassword,
+  type DestinationItem,
+  type AttractionItem,
+  type AccommodationItem,
+  type CulinaryItem,
+  type VehicleItem,
+  type FashionItem,
+  type TourGuideItem,
+  type GroceryItem,
+  type DocumentationItem,
+  type ContentApprovalItem,
+  type ActivityLogItem,
+  type LecturerItem,
 } from "./mock-data";
 import { toSocialLinks, type SocialLinks } from "../social-links";
 
@@ -816,9 +817,10 @@ export const db = {
   // ---------------------------------------------------------------------------
   // USERS & QUOTA MANAGEMENT (Max 30 users per tenant)
   // ---------------------------------------------------------------------------
+  /** The hidden developer account (DEVELOPER_USER_ID) is never listed. */
   async getUsers(tenantId?: string): Promise<UserData[]> {
     const rows = await prisma.user.findMany({
-      where: tenantId ? { userTenants: { some: { tenantId } } } : undefined,
+      where: { id: { not: DEVELOPER_USER_ID }, ...(tenantId && { userTenants: { some: { tenantId } } }) },
       include: userInclude,
       orderBy: oldestFirst,
     });
@@ -1643,7 +1645,7 @@ export const db = {
     const [byModule, totalWebsites, totalUsers, pendingReview] = await Promise.all([
       contentStatusCounts(),
       prisma.tenant.count(),
-      prisma.user.count(),
+      prisma.user.count({ where: { id: { not: DEVELOPER_USER_ID } } }),
       prisma.contentApproval.count({ where: { status: "PENDING" } }),
     ]);
     const summary = summarize(byModule);
