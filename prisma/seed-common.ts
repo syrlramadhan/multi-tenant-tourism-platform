@@ -5,13 +5,13 @@ import { INITIAL_TENANTS } from "../lib/db/mock-data";
 export const ROLES = ["SUPERADMIN", "WEBSITE_ADMIN", "CONTENT_MANAGER"];
 
 export const FEATURES = [
-  { key: "destinations", name: "Destinasi Wisata", description: "Objek wisata alam, bahari, cagar budaya" },
+  { key: "destinations", name: "Destinasi", description: "Objek wisata alam, bahari, cagar budaya" },
   { key: "accommodations", name: "Akomodasi", description: "Hotel, resor pantai, homestay, vila, glamping" },
-  { key: "fashion", name: "Fashion & Souvenir", description: "Kain batik, tenun, kemeja pantai, suvenir khas" },
-  { key: "vehicles", name: "Kendaraan", description: "Speedboat, mobil car rental, motor, jeep 4x4" },
+  { key: "fashion", name: "Fashion", description: "Kain batik, tenun, kemeja pantai, suvenir khas" },
+  { key: "vehicles", name: "Transportasi", description: "Speedboat, mobil car rental, motor, jeep 4x4" },
   { key: "culinary", name: "Kuliner", description: "Resto seafood, kedai kopi lereng, kuliner tradisional" },
   { key: "tour_guides", name: "Tour Guide", description: "Pemandu diving, pemandu sejarah cagar budaya" },
-  { key: "groceries", name: "Sembako", description: "Toko kebutuhan pokok pesisir & hasil bumi" },
+  { key: "groceries", name: "UMKM", description: "Usaha lokal: oleh-oleh, kerajinan, hasil bumi" },
   { key: "documentations", name: "Dokumentasi", description: "Liputan festival tahunan, galeri acara, video" },
 ];
 

@@ -34,7 +34,7 @@ export default async function CMSGroceriesPage({
         <ShoppingBag className="h-10 w-10 text-[#64748d] mx-auto opacity-50" />
         <h2 className="text-lg font-medium text-[#0d253d]">Modul Dinonaktifkan</h2>
         <p className="text-xs text-[#64748d] max-w-md mx-auto">
-          Modul Sembako & Pasar sedang dinonaktifkan oleh Superadmin untuk website {tenant.name}.
+          Modul UMKM sedang dinonaktifkan oleh Superadmin untuk website {tenant.name}.
         </p>
       </Card>
     );
@@ -54,10 +54,10 @@ export default async function CMSGroceriesPage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e3e8ee]">
         <div>
           <h1 className="text-2xl font-light tracking-tight text-[#0d253d]">
-            Sembako & Kebutuhan Pokok — {tenant.name}
+            UMKM — {tenant.name}
           </h1>
           <p className="text-xs text-[#64748d]">
-            Kelola toko sembako nelayan, hasil bumi petani lereng, dan kebutuhan perbekalan wisata.
+            Kelola usaha lokal: oleh-oleh, kerajinan, hasil bumi, dan kebutuhan perbekalan wisata.
           </p>
         </div>
 
@@ -70,7 +70,7 @@ export default async function CMSGroceriesPage({
         <table className="w-full text-left text-xs">
           <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
             <tr>
-              <th className="py-3 px-4">Nama Toko</th>
+              <th className="py-3 px-4">Nama Usaha</th>
               <th className="py-3 px-4">Produk Utama</th>
               <th className="py-3 px-4">Alamat</th>
               <th className="py-3 px-4">Diunggah Oleh</th>
@@ -81,7 +81,7 @@ export default async function CMSGroceriesPage({
             {items.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-[#64748d]">
-                  {emptyUploadsText(tab, "toko sembako")}
+                  {emptyUploadsText(tab, "UMKM")}
                 </td>
               </tr>
             )}
@@ -124,7 +124,7 @@ export default async function CMSGroceriesPage({
         page={result.page}
         pageSize={DEFAULT_PAGE_SIZE}
         total={result.total}
-        noun="toko"
+        noun="UMKM"
         hrefForPage={pageHref(uploadTabHref(`/${web}/dashboard/groceries`, tab))}
       />
     </div>

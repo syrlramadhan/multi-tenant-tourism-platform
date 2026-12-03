@@ -7,10 +7,10 @@ import { UploaderAvatar } from "@/components/shared/uploader-avatar";
 import { DEFAULT_PAGE_SIZE, PaginationBar, pageHref, requestedPage, type PageSearchParams } from "@/components/ui/pagination";
 
 const MODULE_LABELS: Record<ContentOverviewItem["module"], string> = {
-  destinations: "Destinasi Wisata",
+  destinations: "Destinasi",
   accommodations: "Akomodasi",
   culinary: "Kuliner",
-  vehicles: "Kendaraan",
+  vehicles: "Transportasi",
 };
 
 export default async function SuperadminContentsPage({ searchParams }: { searchParams: PageSearchParams }) {

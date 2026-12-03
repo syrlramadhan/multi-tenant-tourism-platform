@@ -229,13 +229,13 @@ export default async function SuperadminOverview() {
             </thead>
             <tbody className="divide-y divide-[#e3e8ee]">
               {[
-                { key: "destinations", label: "Destinasi Wisata" },
+                { key: "destinations", label: "Destinasi" },
                 { key: "accommodations", label: "Akomodasi" },
-                { key: "fashion", label: "Fashion & Souvenir" },
-                { key: "vehicles", label: "Kendaraan" },
+                { key: "fashion", label: "Fashion" },
+                { key: "vehicles", label: "Transportasi" },
                 { key: "culinary", label: "Kuliner" },
                 { key: "tour_guides", label: "Tour Guide" },
-                { key: "groceries", label: "Sembako" },
+                { key: "groceries", label: "UMKM" },
                 { key: "documentations", label: "Dokumentasi" },
               ].map((m) => (
                 <tr key={m.key} className="hover:bg-[#f6f9fc]/50">

@@ -12,7 +12,7 @@ const MODULES = [
   { key: "vehicles", label: "Transportasi", desc: "Speedboat, mobil car rental, motor, jeep 4x4" },
   { key: "culinary", label: "Kuliner", desc: "Resto seafood, kedai kopi lereng, kuliner tradisional" },
   { key: "tour_guides", label: "Tour Guide", desc: "Pemandu diving, pemandu sejarah cagar budaya" },
-  { key: "groceries", label: "UMKM", desc: "Toko kebutuhan pokok pesisir & hasil bumi" },
+  { key: "groceries", label: "UMKM", desc: "Usaha lokal: oleh-oleh, kerajinan, hasil bumi" },
   { key: "documentations", label: "Dokumentasi", desc: "Liputan festival tahunan, galeri acara, video" },
 ];
 

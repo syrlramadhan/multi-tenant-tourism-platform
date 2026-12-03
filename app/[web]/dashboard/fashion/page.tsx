@@ -35,7 +35,7 @@ export default async function CMSFashionPage({
         <Shirt className="h-10 w-10 text-[#64748d] mx-auto opacity-50" />
         <h2 className="text-lg font-medium text-[#0d253d]">Modul Dinonaktifkan</h2>
         <p className="text-xs text-[#64748d] max-w-md mx-auto">
-          Modul Fashion & Souvenir sedang dinonaktifkan oleh Superadmin untuk website {tenant.name}.
+          Modul Fashion sedang dinonaktifkan oleh Superadmin untuk website {tenant.name}.
         </p>
       </Card>
     );
