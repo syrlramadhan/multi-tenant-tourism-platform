@@ -15,6 +15,8 @@ import {
   Award,
   CalendarDays,
   Landmark,
+  ShoppingBag,
+  Camera,
 } from "lucide-react";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
@@ -35,10 +37,12 @@ import { SiteFooter } from "./site-footer";
 const SECTION_PAGE_SIZE = {
   destinasi: 6,
   akomodasi: 4,
-  kuliner: 4,
-  kendaraan: 4,
   fashion: 6,
+  kendaraan: 4,
+  kuliner: 4,
   "tour-guides": 6,
+  umkm: 6,
+  dokumentasi: 6,
 } as const;
 type SectionId = keyof typeof SECTION_PAGE_SIZE;
 
@@ -77,15 +81,28 @@ export default async function PublicWebPage({
   });
 
   // Retrieve published content for this tenant (lecturers are one global list, the same on every website)
-  const [allUsers, destinationPage, accommodationPage, culinaryPage, vehiclePage, fashionPage, tourGuidePage, lecturers] =
+  const [
+    allUsers,
+    destinationPage,
+    accommodationPage,
+    fashionPage,
+    vehiclePage,
+    culinaryPage,
+    tourGuidePage,
+    groceryPage,
+    documentationPage,
+    lecturers,
+  ] =
     await Promise.all([
       db.getUsers(),
       db.getDestinationsPage(publishedPage("destinasi")),
       db.getAccommodationsPage(publishedPage("akomodasi")),
-      db.getCulinariesPage(publishedPage("kuliner")),
-      db.getVehiclesPage(publishedPage("kendaraan")),
       db.getFashionPage(publishedPage("fashion")),
+      db.getVehiclesPage(publishedPage("kendaraan")),
+      db.getCulinariesPage(publishedPage("kuliner")),
       db.getTourGuidesPage(publishedPage("tour-guides")),
+      db.getGroceriesPage(publishedPage("umkm")),
+      db.getDocumentationsPage(publishedPage("dokumentasi")),
       db.getLecturers(),
     ]);
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
@@ -95,6 +112,8 @@ export default async function PublicWebPage({
   const vehicles = vehiclePage.items;
   const fashionItems = fashionPage.items;
   const tourGuides = tourGuidePage.items;
+  const groceries = groceryPage.items;
+  const documentations = documentationPage.items;
   // Everyone working on this website is listed as its guide team; coordinators (website admins) first.
   const guideTeam = allUsers
     .filter((u) => u.status === "ACTIVE" && u.tenantMemberships.some((m) => m.tenantId === tenant.id))
@@ -112,10 +131,12 @@ export default async function PublicWebPage({
   const currentPages: Record<SectionId, number> = {
     destinasi: destinationPage.page,
     akomodasi: accommodationPage.page,
-    kuliner: culinaryPage.page,
-    kendaraan: vehiclePage.page,
     fashion: fashionPage.page,
+    kendaraan: vehiclePage.page,
+    kuliner: culinaryPage.page,
     "tour-guides": tourGuidePage.page,
+    umkm: groceryPage.page,
+    dokumentasi: documentationPage.page,
   };
   const sectionPageHref = (section: SectionId) => (page: number) => {
     const search = new URLSearchParams();
@@ -160,7 +181,7 @@ export default async function PublicWebPage({
             </div>
           </div>
 
-          <div className="hidden lg:flex items-center gap-6 text-xs font-medium text-[#273951]">
+          <div className="hidden lg:flex items-center gap-3 text-xs font-medium text-[#273951]">
             {features.destinations !== false && (
               <a href="#destinasi" className="hover:text-[#533afd] transition-colors">
                 Destinasi
@@ -171,9 +192,9 @@ export default async function PublicWebPage({
                 Akomodasi
               </a>
             )}
-            {features.culinary !== false && (
-              <a href="#kuliner" className="hover:text-[#533afd] transition-colors">
-                Kuliner
+            {features.fashion !== false && (
+              <a href="#fashion" className="hover:text-[#533afd] transition-colors">
+                Fashion
               </a>
             )}
             {features.vehicles !== false && (
@@ -181,14 +202,24 @@ export default async function PublicWebPage({
                 Transportasi
               </a>
             )}
-            {features.fashion !== false && (
-              <a href="#fashion" className="hover:text-[#533afd] transition-colors">
-                Cenderamata
+            {features.culinary !== false && (
+              <a href="#kuliner" className="hover:text-[#533afd] transition-colors">
+                Kuliner
               </a>
             )}
             {features.tour_guides !== false && (
               <a href="#tour-guides" className="hover:text-[#533afd] transition-colors">
-                Pemandu
+                Tour Guide
+              </a>
+            )}
+            {features.groceries !== false && (
+              <a href="#umkm" className="hover:text-[#533afd] transition-colors">
+                UMKM
+              </a>
+            )}
+            {features.documentations !== false && (
+              <a href="#dokumentasi" className="hover:text-[#533afd] transition-colors">
+                Dokumentasi
               </a>
             )}
             <a href="#dosen" className="hover:text-[#533afd] transition-colors">
@@ -795,7 +826,97 @@ export default async function PublicWebPage({
           </section>
         )}
 
-        {/* SECTION 7: DOSEN (managed by superadmins, not tied to this website's content) */}
+        {/* SECTION 7: UMKM */}
+        {features.groceries !== false && groceryPage.total > 0 && (
+          <section id="umkm" className="max-w-7xl mx-auto px-6 space-y-5 scroll-mt-20">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase block mb-1">Usaha Lokal</span>
+                <h2 className="text-xl font-light text-[#0d253d]">UMKM & Kebutuhan Wisata</h2>
+              </div>
+              <ShoppingBag className="h-5 w-5 text-[#533afd]" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groceries.map((item) => (
+                <Card key={item.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                  {item.images[0] && (
+                    <div className="relative aspect-[16/9] bg-[#e3e8ee]">
+                      <Image
+                        src={item.images[0]}
+                        alt={item.storeName}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        unoptimized={!canOptimizeImage(item.images[0])}
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <h3 className="text-base font-medium text-[#0d253d]">{item.storeName}</h3>
+                    <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
+                    {item.products && (
+                      <p className="text-xs text-[#273951]"><strong>Produk:</strong> {item.products}</p>
+                    )}
+                    {item.address && (
+                      <p className="text-xs text-[#64748d] flex items-start gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />{item.address}
+                      </p>
+                    )}
+                    <WhatsAppButton phone={item.whatsappNumber} label="Hubungi UMKM" size="sm" className="mt-auto w-full" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+            {sectionPagination("umkm", groceryPage, "UMKM")}
+          </section>
+        )}
+
+        {/* SECTION 8: DOKUMENTASI */}
+        {features.documentations !== false && documentationPage.total > 0 && (
+          <section id="dokumentasi" className="max-w-7xl mx-auto px-6 space-y-5 scroll-mt-20">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase block mb-1">Cerita & Kegiatan</span>
+                <h2 className="text-xl font-light text-[#0d253d]">Dokumentasi</h2>
+              </div>
+              <Camera className="h-5 w-5 text-[#533afd]" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {documentations.map((item) => (
+                <Card key={item.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                  {item.gallery[0] && (
+                    <div className="relative aspect-[16/9] bg-[#e3e8ee]">
+                      <Image
+                        src={item.gallery[0]}
+                        alt={item.title}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        unoptimized={!canOptimizeImage(item.gallery[0])}
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <Badge variant="subdued">{item.documentationType}</Badge>
+                      {item.eventDate && <span className="text-[11px] text-[#64748d]">{formatIndonesianDate(item.eventDate)}</span>}
+                    </div>
+                    <h3 className="text-base font-medium text-[#0d253d]">{item.title}</h3>
+                    <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
+                    {item.location && <p className="text-xs text-[#64748d]">{item.location}</p>}
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <a href={item.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Lihat Media</a>
+                      {item.socialMediaLink && <a href={item.socialMediaLink} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Media Sosial</a>}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+            {sectionPagination("dokumentasi", documentationPage, "dokumentasi")}
+          </section>
+        )}
+
+        {/* SECTION 9: DOSEN (managed by superadmins, not tied to this website's content) */}
         <section id="dosen" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
           <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
             Dosen

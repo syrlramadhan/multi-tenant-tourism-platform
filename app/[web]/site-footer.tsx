@@ -24,11 +24,16 @@ export function SiteFooter({ tenant, linkBase = "" }: { tenant: TenantData; link
 
         <div>
           <h4 className="font-semibold text-[#0d253d] mb-3 uppercase tracking-wider text-[11px]">Navigasi Modul</h4>
-          <ul className="space-y-2">
-            <li><a href={section("destinasi")} className="hover:text-[#533afd]">Destinasi Wisata</a></li>
-            {features.accommodations !== false && <li><a href={section("akomodasi")} className="hover:text-[#533afd]">Akomodasi & Resor</a></li>}
-            {features.culinary !== false && <li><a href={section("kuliner")} className="hover:text-[#533afd]">Kuliner Nusantara</a></li>}
-            {features.vehicles !== false && <li><a href={section("kendaraan")} className="hover:text-[#533afd]">Sewa Transportasi</a></li>}
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+            {features.destinations !== false && <li><a href={section("destinasi")} className="hover:text-[#533afd]">Destinasi</a></li>}
+            {features.accommodations !== false && <li><a href={section("akomodasi")} className="hover:text-[#533afd]">Akomodasi</a></li>}
+            {features.fashion !== false && <li><a href={section("fashion")} className="hover:text-[#533afd]">Fashion</a></li>}
+            {features.vehicles !== false && <li><a href={section("kendaraan")} className="hover:text-[#533afd]">Transportasi</a></li>}
+            {features.culinary !== false && <li><a href={section("kuliner")} className="hover:text-[#533afd]">Kuliner</a></li>}
+            {features.tour_guides !== false && <li><a href={section("tour-guides")} className="hover:text-[#533afd]">Tour Guide</a></li>}
+            {features.groceries !== false && <li><a href={section("umkm")} className="hover:text-[#533afd]">UMKM</a></li>}
+            {features.documentations !== false && <li><a href={section("dokumentasi")} className="hover:text-[#533afd]">Dokumentasi</a></li>}
+            <li><a href={section("dosen")} className="hover:text-[#533afd]">Dosen</a></li>
           </ul>
         </div>
 

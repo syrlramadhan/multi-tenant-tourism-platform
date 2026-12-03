@@ -6,13 +6,13 @@ import { Check, X, Loader2 } from "lucide-react";
 import type { TenantData } from "@/lib/db/mock-data";
 
 const MODULES = [
-  { key: "destinations", label: "Destinasi Wisata", desc: "Objek wisata alam, bahari, cagar budaya" },
+  { key: "destinations", label: "Destinasi", desc: "Objek wisata alam, bahari, cagar budaya" },
   { key: "accommodations", label: "Akomodasi", desc: "Hotel, resor pantai, homestay, vila, glamping" },
-  { key: "fashion", label: "Fashion & Souvenir", desc: "Kain batik, tenun, kemeja pantai, suvenir khas" },
-  { key: "vehicles", label: "Kendaraan", desc: "Speedboat, mobil car rental, motor, jeep 4x4" },
+  { key: "fashion", label: "Fashion", desc: "Kain batik, tenun, kemeja pantai, suvenir khas" },
+  { key: "vehicles", label: "Transportasi", desc: "Speedboat, mobil car rental, motor, jeep 4x4" },
   { key: "culinary", label: "Kuliner", desc: "Resto seafood, kedai kopi lereng, kuliner tradisional" },
   { key: "tour_guides", label: "Tour Guide", desc: "Pemandu diving, pemandu sejarah cagar budaya" },
-  { key: "groceries", label: "Sembako", desc: "Toko kebutuhan pokok pesisir & hasil bumi" },
+  { key: "groceries", label: "UMKM", desc: "Toko kebutuhan pokok pesisir & hasil bumi" },
   { key: "documentations", label: "Dokumentasi", desc: "Liputan festival tahunan, galeri acara, video" },
 ];
 

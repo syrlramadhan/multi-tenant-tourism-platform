@@ -62,14 +62,14 @@ export default async function TenantDashboardLayout({
     : "Content Manager";
 
   const navModules = [
-    { key: "destinations", label: "Destinasi Wisata", href: `/${web}/dashboard/destinations`, icon: Compass },
+    { key: "destinations", label: "Destinasi", href: `/${web}/dashboard/destinations`, icon: Compass },
     { key: "accommodations", label: "Akomodasi", href: `/${web}/dashboard/accommodations`, icon: Building2 },
-    { key: "fashion", label: "Fashion & Souvenir", href: `/${web}/dashboard/fashion`, icon: Shirt },
-    { key: "vehicles", label: "Sewa Kendaraan", href: `/${web}/dashboard/vehicles`, icon: Car },
-    { key: "culinary", label: "Kuliner & Resto", href: `/${web}/dashboard/culinary`, icon: UtensilsCrossed },
+    { key: "fashion", label: "Fashion", href: `/${web}/dashboard/fashion`, icon: Shirt },
+    { key: "vehicles", label: "Transportasi", href: `/${web}/dashboard/vehicles`, icon: Car },
+    { key: "culinary", label: "Kuliner", href: `/${web}/dashboard/culinary`, icon: UtensilsCrossed },
     { key: "tour_guides", label: "Tour Guide", href: `/${web}/dashboard/tour-guides`, icon: UserCheck },
-    { key: "groceries", label: "Sembako & Pasar", href: `/${web}/dashboard/groceries`, icon: ShoppingBag },
-    { key: "documentations", label: "Dokumentasi & Media", href: `/${web}/dashboard/documentations`, icon: Camera },
+    { key: "groceries", label: "UMKM", href: `/${web}/dashboard/groceries`, icon: ShoppingBag },
+    { key: "documentations", label: "Dokumentasi", href: `/${web}/dashboard/documentations`, icon: Camera },
   ];
 
   const userInitials = user.name
