@@ -4,6 +4,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
   MapPin,
+  Languages,
+  Award,
   Sparkles,
   ArrowRight,
   Phone,
@@ -37,6 +39,7 @@ const SECTION_PAGE_SIZE = {
   fashion: 6,
   kendaraan: 4,
   kuliner: 4,
+  "tour-guides": 6,
   umkm: 6,
   dokumentasi: 6,
 } as const;
@@ -90,6 +93,7 @@ export default async function PublicWebPage({
     fashionPage,
     vehiclePage,
     culinaryPage,
+    tourGuidePage,
     groceryPage,
     documentationPage,
     lecturers,
@@ -101,6 +105,7 @@ export default async function PublicWebPage({
       section === "fashion" ? db.getFashionPage(publishedPage("fashion")) : emptyPage,
       section === "kendaraan" ? db.getVehiclesPage(publishedPage("kendaraan")) : emptyPage,
       section === "kuliner" ? db.getCulinariesPage(publishedPage("kuliner")) : emptyPage,
+      section === "tour-guides" ? db.getTourGuidesPage(publishedPage("tour-guides")) : emptyPage,
       section === "umkm" ? db.getGroceriesPage(publishedPage("umkm")) : emptyPage,
       section === "dokumentasi" ? db.getDocumentationsPage(publishedPage("dokumentasi")) : emptyPage,
       section === "dosen" ? db.getLecturers() : [],
@@ -111,6 +116,7 @@ export default async function PublicWebPage({
   const culinaries = culinaryPage.items;
   const vehicles = vehiclePage.items;
   const fashionItems = fashionPage.items;
+  const tourGuides = tourGuidePage.items;
   const groceries = groceryPage.items;
   const documentations = documentationPage.items;
   const heroFallback = currentModule && ("heroImage" in currentModule ? currentModule.heroImage : currentModule.image);
@@ -263,7 +269,7 @@ export default async function PublicWebPage({
             ))}
           </div>
         )}
-        {section && section !== "dosen" && destinationPage.total + accommodationPage.total + fashionPage.total + vehiclePage.total + culinaryPage.total + groceryPage.total + documentationPage.total === 0 && !(section === "tour-guides" && guideTeam.length > 0) && (
+        {section && section !== "dosen" && destinationPage.total + accommodationPage.total + fashionPage.total + vehiclePage.total + culinaryPage.total + tourGuidePage.total + groceryPage.total + documentationPage.total === 0 && !(section === "tour-guides" && guideTeam.length > 0) && (
           <p className="max-w-7xl mx-auto px-6 text-sm text-[#64748d]">Belum ada data {currentModule?.label.toLowerCase()}.</p>
         )}
         {/* SECTION 1: DESTINASI WISATA */}
@@ -617,8 +623,8 @@ export default async function PublicWebPage({
           </section>
         )}
 
-        {/* SECTION 6: THE WEBSITE'S IMPORTED GUIDE TEAM */}
-        {section === "tour-guides" && guideTeam.length > 0 && (
+        {/* SECTION 6: TOUR GUIDES & THE WEBSITE'S IMPORTED TEAM */}
+        {section === "tour-guides" && (tourGuidePage.total > 0 || guideTeam.length > 0) && (
           <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
             <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
               Pemandu Wisata
@@ -626,6 +632,78 @@ export default async function PublicWebPage({
             <h2 className="text-xl font-light text-[#0d253d]">
               Tim Pemandu {settings.siteName}
             </h2>
+
+            {tourGuidePage.total > 0 && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {tourGuides.map((guide) => (
+                    <Card
+                      key={guide.id}
+                      variant="light"
+                      className="p-0 overflow-hidden group hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
+                    >
+                      <div className="relative aspect-[4/3] bg-[#e3e8ee] overflow-hidden flex items-center justify-center text-3xl font-light text-[#1c1e54]">
+                        {guide.profileImage ? (
+                          <Image
+                            src={guide.profileImage}
+                            alt={guide.name}
+                            fill
+                            className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            unoptimized={!canOptimizeImage(guide.profileImage)}
+                          />
+                        ) : (
+                          <span>{initials(guide.name)}</span>
+                        )}
+                        <div className="absolute top-3 left-3">
+                          <Badge variant="subdued" className="bg-white/90 backdrop-blur-sm text-[#0d253d]">
+                            {guide.experienceYears} Tahun Pengalaman
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="p-5 flex-1 flex flex-col gap-3">
+                        <div>
+                          <h3 className="text-base font-medium text-[#0d253d]">{guide.name}</h3>
+                          <span className="text-xs font-medium text-[#533afd]">{guide.expertise}</span>
+                        </div>
+                        {guide.description && (
+                          <p className="text-xs text-[#64748d] leading-relaxed line-clamp-3">{guide.description}</p>
+                        )}
+                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                          {guide.location && (
+                            <p className="flex items-start gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{guide.location}</span>
+                            </p>
+                          )}
+                          {guide.languages.length > 0 && (
+                            <p className="flex items-start gap-1.5">
+                              <Languages className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{guide.languages.join(", ")}</span>
+                            </p>
+                          )}
+                          {guide.portfolio && (
+                            <p className="flex items-start gap-1.5">
+                              <Award className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{guide.portfolio}</span>
+                            </p>
+                          )}
+                        </div>
+                        <WhatsAppButton
+                          phone={guide.whatsappNumber}
+                          label="Hubungi via WhatsApp"
+                          size="sm"
+                          className="mt-auto w-full"
+                        />
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+
+                {sectionPagination("tour-guides", tourGuidePage, "pemandu", "pt-2")}
+              </>
+            )}
 
             {guideTeam.length > 0 && (
               <div className="space-y-3 pt-4">

@@ -121,3 +121,57 @@ test("GET/prefetch cannot log out; renewal validates tokens; POST logs out", { s
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get("set-cookie")!, /expires=Thu, 01 Jan 1970/i);
 });
+
+test("uploaded guide photos remain visible alongside spreadsheet accounts", {
+  skip: !process.env.TEST_BASE_URL || !process.env.DATABASE_URL,
+}, async () => {
+  const base = new URL(process.env.TEST_BASE_URL!);
+  const database = new URL(process.env.DATABASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
+  assert.ok(["localhost", "127.0.0.1"].includes(database.hostname), "Use an isolated local database");
+  const { PrismaClient } = await import("@prisma/client");
+  const client = new PrismaClient();
+  const nim = String(Date.now());
+  const userId = `user-${nim}`;
+  const profileIds = Array.from({ length: 9 }, (_, index) => `qa-guide-${nim}-${index}`);
+  const memberName = `QA Spreadsheet Member ${nim}`;
+  const photo = "/images/seed/wanita-1.webp";
+  try {
+    const role = await client.role.findFirstOrThrow({ where: { name: "CONTENT_MANAGER" } });
+    await client.user.create({ data: {
+      id: userId, name: memberName, username: nim, email: `${nim}@mahasiswa.invalid`,
+      passwordHash: INITIAL_USERS[0].passwordHash, avatarUrl: null,
+    } });
+    await client.userTenant.create({ data: { userId, tenantId: "tenant-b", roleId: role.id } });
+    await client.tourGuide.createMany({ data: profileIds.map((id, index) => ({
+      id, tenantId: "tenant-b", name: `QA Uploaded Profile ${nim} ${index}`,
+      profileImage: photo, description: "A user-uploaded guide profile, independent of the account avatar.",
+      experienceYears: 6, languages: ["Bahasa Indonesia", "English"], expertise: "QA Expertise",
+      portfolio: "QA Portfolio", location: "QA Location", whatsappNumber: "081234567890",
+      status: index === 7 ? "DRAFT" : "PUBLISHED", deletedAt: index === 8 ? new Date() : null,
+      createdById: userId, updatedById: userId, createdAt: new Date(Date.now() + index),
+    })) });
+    const stored = await client.tourGuide.findMany({ where: { id: { in: profileIds } }, orderBy: { id: "asc" } });
+    const response = await fetch(new URL("/web-b/tour-guides", base));
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.ok(html.includes(photo) || html.includes(encodeURIComponent(photo)), "The uploaded photo must render even with no account avatar");
+    for (const text of [memberName, nim, "QA Expertise", "QA Portfolio", "QA Location", "Tahun Pengalaman"]) {
+      assert.ok(html.includes(text), text);
+    }
+    assert.equal(html.includes(`QA Uploaded Profile ${nim} 0`), false, "Six profiles per page");
+    assert.equal(html.includes(`QA Uploaded Profile ${nim} 7`), false, "Draft profiles stay private");
+    assert.equal(html.includes(`QA Uploaded Profile ${nim} 8`), false, "Deleted profiles stay hidden");
+    const second = await (await fetch(new URL("/web-b/tour-guides?halaman=2", base))).text();
+    assert.ok(second.includes(`QA Uploaded Profile ${nim} 0`));
+    assert.ok(second.includes(memberName), "Spreadsheet accounts remain on every page");
+    const other = await (await fetch(new URL("/web-a/tour-guides", base))).text();
+    assert.equal(other.includes(memberName), false);
+    assert.equal(other.includes(`QA Uploaded Profile ${nim}`), false);
+    assert.deepEqual(await client.tourGuide.findMany({ where: { id: { in: profileIds } }, orderBy: { id: "asc" } }), stored);
+  } finally {
+    await client.tourGuide.deleteMany({ where: { id: { in: profileIds } } });
+    await client.user.deleteMany({ where: { id: userId } });
+    await client.$disconnect();
+  }
+});
