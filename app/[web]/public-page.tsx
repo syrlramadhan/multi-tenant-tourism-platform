@@ -44,6 +44,7 @@ const SECTION_PAGE_SIZE = {
   dokumentasi: 6,
 } as const;
 type SectionId = keyof typeof SECTION_PAGE_SIZE;
+const GUIDE_TEAM_PAGE_SIZE = 12;
 
 const initials = (name: string) =>
   name
@@ -141,10 +142,25 @@ export default async function PublicWebPage({
       }),
     }))
     .sort((a, b) => Number(b.isCoordinator) - Number(a.isCoordinator) || a.name.localeCompare(b.name, "id"));
+  const requestedTeamPage = Number(query.anggota);
+  const teamTotalPages = Math.max(1, Math.ceil(guideTeam.length / GUIDE_TEAM_PAGE_SIZE));
+  const teamPage = Number.isInteger(requestedTeamPage) && requestedTeamPage > 0
+    ? Math.min(requestedTeamPage, teamTotalPages)
+    : 1;
+  const visibleTeam = guideTeam.slice((teamPage - 1) * GUIDE_TEAM_PAGE_SIZE, teamPage * GUIDE_TEAM_PAGE_SIZE);
 
   const sectionPageHref = (section: SectionId) => (page: number) => {
     const slug = PUBLIC_MODULES.find((item) => item.section === section)!.slug;
-    return `/${web}/${slug}${page > 1 ? `?halaman=${page}` : ""}`;
+    const pageQuery = new URLSearchParams();
+    if (page > 1) pageQuery.set("halaman", String(page));
+    if (section === "tour-guides" && teamPage > 1) pageQuery.set("anggota", String(teamPage));
+    return `/${web}/${slug}${pageQuery.size ? `?${pageQuery}` : ""}`;
+  };
+  const teamPageHref = (page: number) => {
+    const pageQuery = new URLSearchParams();
+    if (tourGuidePage.page > 1) pageQuery.set("halaman", String(tourGuidePage.page));
+    if (page > 1) pageQuery.set("anggota", String(page));
+    return `/${web}/tour-guides${pageQuery.size ? `?${pageQuery}` : ""}#anggota-tim`;
   };
   const sectionPagination = (
     section: SectionId,
@@ -158,8 +174,21 @@ export default async function PublicWebPage({
       pageSize={SECTION_PAGE_SIZE[section]}
       total={result.total}
       noun={noun}
+      showSinglePage={section === "tour-guides"}
       hrefForPage={sectionPageHref(section)}
     />
+  );
+  const detailHref = (id: string) => {
+    const pageQuery = new URLSearchParams();
+    const contentPage = Number(query.halaman);
+    if (Number.isInteger(contentPage) && contentPage > 1) pageQuery.set("halaman", String(contentPage));
+    if (section === "tour-guides" && teamPage > 1) pageQuery.set("anggota", String(teamPage));
+    return `/${web}/${currentModule!.slug}/${encodeURIComponent(id)}${pageQuery.size ? `?${pageQuery}` : ""}`;
+  };
+  const detailLink = (id: string) => (
+    <Link href={detailHref(id)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[#533afd] hover:underline">
+      Detail <ArrowRight className="h-3.5 w-3.5" />
+    </Link>
   );
 
   return (
@@ -434,11 +463,12 @@ export default async function PublicWebPage({
                         />
                       </div>
                       <Badge variant="subdued">{a.accommodationType}</Badge>
-                      <h3 className="text-base font-medium text-[#0d253d]">{a.name}</h3>
+                      <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(a.id)} className="hover:text-[#533afd]">{a.name}</Link></h3>
                       <p className="text-xs text-[#64748d]">{a.description}</p>
                       <div className="text-xs font-semibold text-[#533afd] tnum">
                         {a.priceRange}
                       </div>
+                      {detailLink(a.id)}
                     </div>
 
                     <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
@@ -493,11 +523,12 @@ export default async function PublicWebPage({
                       />
                     </div>
                     <Badge variant="subdued">{c.culinaryType}</Badge>
-                    <h3 className="text-base font-medium text-[#0d253d]">{c.name}</h3>
+                    <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(c.id)} className="hover:text-[#533afd]">{c.name}</Link></h3>
                     <p className="text-xs text-[#64748d]">{c.description}</p>
                     <div className="text-xs text-[#0d253d]">
                       <strong>Menu Unggulan:</strong> {c.menu}
                     </div>
+                    {detailLink(c.id)}
                   </div>
 
                   <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
@@ -548,11 +579,12 @@ export default async function PublicWebPage({
                         />
                       </div>
                       <Badge variant="subdued">{v.vehicleType}</Badge>
-                      <h3 className="text-base font-medium text-[#0d253d]">{v.serviceName}</h3>
+                      <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(v.id)} className="hover:text-[#533afd]">{v.serviceName}</Link></h3>
                       <p className="text-xs text-[#64748d]">{v.description}</p>
                       <span className="text-xs text-[#64748d] block">
                         Kapasitas: {v.capacity} Penumpang
                       </span>
+                      {detailLink(v.id)}
                     </div>
 
                     <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
@@ -604,10 +636,11 @@ export default async function PublicWebPage({
                       <span className="text-[10px] text-[#533afd] font-medium block">
                         {f.category}
                       </span>
-                      <h4 className="text-xs font-medium text-[#0d253d]">{f.name}</h4>
+                      <h4 className="text-xs font-medium text-[#0d253d]"><Link href={detailHref(f.id)} className="hover:text-[#533afd]">{f.name}</Link></h4>
                       <span className="text-xs font-semibold text-[#0d253d] tnum">
                         {formatRupiah(f.price)}
                       </span>
+                      <div className="mt-1">{detailLink(f.id)}</div>
                     </div>
                   </div>
                   <WhatsAppButton
@@ -664,7 +697,7 @@ export default async function PublicWebPage({
 
                       <div className="p-5 flex-1 flex flex-col gap-3">
                         <div>
-                          <h3 className="text-base font-medium text-[#0d253d]">{guide.name}</h3>
+                          <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(guide.id)} className="hover:text-[#533afd]">{guide.name}</Link></h3>
                           <span className="text-xs font-medium text-[#533afd]">{guide.expertise}</span>
                         </div>
                         {guide.description && (
@@ -690,6 +723,7 @@ export default async function PublicWebPage({
                             </p>
                           )}
                         </div>
+                        {detailLink(guide.id)}
                         <WhatsAppButton
                           phone={guide.whatsappNumber}
                           label="Hubungi via WhatsApp"
@@ -706,12 +740,12 @@ export default async function PublicWebPage({
             )}
 
             {guideTeam.length > 0 && (
-              <div className="space-y-3 pt-4">
+              <div id="anggota-tim" className="space-y-3 pt-4 scroll-mt-28">
                 <p className="text-xs text-[#64748d]">
                   {guideTeam.length} anggota tim {settings.siteName}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {guideTeam.map((u) => (
+                  {visibleTeam.map((u) => (
                     <Card
                       key={u.id}
                       variant="light"
@@ -727,7 +761,7 @@ export default async function PublicWebPage({
                           )}
                         </div>
                         <div className="space-y-1">
-                          <h3 className="text-sm font-medium text-[#0d253d]">{u.name}</h3>
+                          <h3 className="text-sm font-medium text-[#0d253d]"><Link href={detailHref(u.id)} className="hover:text-[#533afd]">{u.name}</Link></h3>
                           <Badge variant={u.isCoordinator ? "primary" : "subdued"}>
                             {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
                           </Badge>
@@ -753,6 +787,7 @@ export default async function PublicWebPage({
                           </p>
                         </div>
                         <div className="mt-auto w-full space-y-3">
+                          {detailLink(u.id)}
                           {u.socials.length > 0 && (
                             <div className="flex flex-wrap justify-center gap-1.5">
                               {u.socials.map(({ platform, url }) => (
@@ -781,6 +816,15 @@ export default async function PublicWebPage({
                     </Card>
                   ))}
                 </div>
+                <PaginationBar
+                  page={teamPage}
+                  pageSize={GUIDE_TEAM_PAGE_SIZE}
+                  total={guideTeam.length}
+                  noun="anggota tim"
+                  showSinglePage
+                  hrefForPage={teamPageHref}
+                  className="pt-2"
+                />
               </div>
             )}
           </section>
@@ -812,7 +856,7 @@ export default async function PublicWebPage({
                     </div>
                   )}
                   <div className="p-5 flex-1 flex flex-col gap-3">
-                    <h3 className="text-base font-medium text-[#0d253d]">{item.storeName}</h3>
+                    <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(item.id)} className="hover:text-[#533afd]">{item.storeName}</Link></h3>
                     <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
                     {item.products && (
                       <p className="text-xs text-[#273951]"><strong>Produk:</strong> {item.products}</p>
@@ -822,6 +866,7 @@ export default async function PublicWebPage({
                         <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />{item.address}
                       </p>
                     )}
+                    {detailLink(item.id)}
                     <WhatsAppButton phone={item.whatsappNumber} label="Hubungi UMKM" size="sm" className="mt-auto w-full" />
                   </div>
                 </Card>
@@ -861,10 +906,11 @@ export default async function PublicWebPage({
                       <Badge variant="subdued">{item.documentationType}</Badge>
                       {item.eventDate && <span className="text-[11px] text-[#64748d]">{formatIndonesianDate(item.eventDate)}</span>}
                     </div>
-                    <h3 className="text-base font-medium text-[#0d253d]">{item.title}</h3>
+                    <h3 className="text-base font-medium text-[#0d253d]"><Link href={detailHref(item.id)} className="hover:text-[#533afd]">{item.title}</Link></h3>
                     <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
                     {item.location && <p className="text-xs text-[#64748d]">{item.location}</p>}
                     <div className="mt-auto flex flex-wrap gap-2">
+                      {detailLink(item.id)}
                       <a href={item.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Lihat Media</a>
                       {item.socialMediaLink && <a href={item.socialMediaLink} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Media Sosial</a>}
                     </div>
@@ -896,7 +942,7 @@ export default async function PublicWebPage({
                     className="w-14 h-14 text-sm border-2 border-white shadow-sm"
                   />
                   <div className="min-w-0 space-y-0.5">
-                    <h4 className="text-xs font-medium text-[#0d253d]">{lecturer.name}</h4>
+                    <h4 className="text-xs font-medium text-[#0d253d]"><Link href={detailHref(lecturer.id)} className="hover:text-[#533afd]">{lecturer.name}</Link></h4>
                     {lecturer.position && (
                       <span className="text-[11px] text-[#64748d] block">{lecturer.position}</span>
                     )}
@@ -915,6 +961,7 @@ export default async function PublicWebPage({
                         <span className="truncate">{lecturer.email}</span>
                       </a>
                     )}
+                    <div className="pt-1">{detailLink(lecturer.id)}</div>
                   </div>
                 </div>
               ))}

@@ -133,6 +133,7 @@ test("uploaded guide photos remain visible alongside spreadsheet accounts", {
   const client = new PrismaClient();
   const nim = String(Date.now());
   const userId = `user-${nim}`;
+  const memberIds = [userId, ...Array.from({ length: 12 }, (_, index) => `user-${nim}${String(index).padStart(2, "0")}`)];
   const profileIds = Array.from({ length: 9 }, (_, index) => `qa-guide-${nim}-${index}`);
   const memberName = `QA Spreadsheet Member ${nim}`;
   const photo = "/images/seed/wanita-1.webp";
@@ -143,6 +144,11 @@ test("uploaded guide photos remain visible alongside spreadsheet accounts", {
       passwordHash: INITIAL_USERS[0].passwordHash, avatarUrl: null,
     } });
     await client.userTenant.create({ data: { userId, tenantId: "tenant-b", roleId: role.id } });
+    await client.user.createMany({ data: memberIds.slice(1).map((id, index) => ({
+      id, name: `ZZ QA Member ${String(index).padStart(2, "0")}`, username: id.slice(5),
+      email: `${id.slice(5)}@mahasiswa.invalid`, passwordHash: INITIAL_USERS[0].passwordHash,
+    })) });
+    await client.userTenant.createMany({ data: memberIds.slice(1).map((id) => ({ userId: id, tenantId: "tenant-b", roleId: role.id })) });
     await client.tourGuide.createMany({ data: profileIds.map((id, index) => ({
       id, tenantId: "tenant-b", name: `QA Uploaded Profile ${nim} ${index}`,
       profileImage: photo, description: "A user-uploaded guide profile, independent of the account avatar.",
@@ -165,13 +171,108 @@ test("uploaded guide photos remain visible alongside spreadsheet accounts", {
     const second = await (await fetch(new URL("/web-b/tour-guides?halaman=2", base))).text();
     assert.ok(second.includes(`QA Uploaded Profile ${nim} 0`));
     assert.ok(second.includes(memberName), "Spreadsheet accounts remain on every page");
+    assert.ok(html.includes("Navigasi halaman pemandu"));
+    assert.ok(html.includes("Navigasi halaman anggota tim"));
+    assert.equal(html.includes("ZZ QA Member 11"), false, "Members paginate independently at 12 per page");
+    const teamSecond = await (await fetch(new URL("/web-b/tour-guides?halaman=2&anggota=2", base))).text();
+    assert.ok(teamSecond.includes("ZZ QA Member 11"));
+    assert.ok(teamSecond.includes(`QA Uploaded Profile ${nim} 0`), "Profile page is retained when changing member pages");
+    const memberBack = await (await fetch(new URL(`/web-b/tour-guides/${memberIds[memberIds.length - 1]}?halaman=2&anggota=2`, base))).text();
+    assert.ok(memberBack.includes("halaman=2&amp;anggota=2#anggota-tim"));
+    const memberDetail = await fetch(new URL(`/web-b/tour-guides/${userId}`, base));
+    assert.equal(memberDetail.status, 200);
+    const memberHtml = await memberDetail.text();
+    assert.ok(memberHtml.includes(memberName));
+    assert.ok(memberHtml.includes(nim));
+    assert.equal(memberHtml.includes(`${nim}@mahasiswa.invalid`), false, "Member emails stay private");
+    assert.equal((await fetch(new URL(`/web-a/tour-guides/${userId}`, base))).status, 404);
     const other = await (await fetch(new URL("/web-a/tour-guides", base))).text();
     assert.equal(other.includes(memberName), false);
     assert.equal(other.includes(`QA Uploaded Profile ${nim}`), false);
     assert.deepEqual(await client.tourGuide.findMany({ where: { id: { in: profileIds } }, orderBy: { id: "asc" } }), stored);
+    await client.tourGuide.update({ where: { id: profileIds[0] }, data: { deletedAt: new Date() } });
+    const singlePage = await (await fetch(new URL("/web-b/tour-guides", base))).text();
+    assert.ok(singlePage.includes("Navigasi halaman pemandu"), "Profile pagination remains visible for six profiles");
   } finally {
     await client.tourGuide.deleteMany({ where: { id: { in: profileIds } } });
-    await client.user.deleteMany({ where: { id: userId } });
+    await client.user.deleteMany({ where: { id: { in: memberIds } } });
+    await client.$disconnect();
+  }
+});
+
+test("every public feature has linked details with tenant and publication checks", {
+  skip: !process.env.TEST_BASE_URL || !process.env.DATABASE_URL,
+}, async () => {
+  const base = new URL(process.env.TEST_BASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
+  assert.ok(["localhost", "127.0.0.1"].includes(new URL(process.env.DATABASE_URL!).hostname));
+  const { PrismaClient } = await import("@prisma/client");
+  const { CONTENT_MODULES } = await import("../lib/content-modules");
+  const { CONTENT_STORES } = await import("../lib/content-module-db");
+  const { db } = await import("../lib/db");
+  const client = new PrismaClient();
+  const run = String(Date.now());
+  const ids: string[] = [];
+  const lecturerId = `qa-detail-lecturer-${run}`;
+  const originalTenant = await db.getTenantById("tenant-b");
+  try {
+    for (const config of Object.values(CONTENT_MODULES)) {
+      const publicModule = PUBLIC_MODULES.find((item) => item.feature === config.feature)!;
+      const data: Record<string, unknown> = { tenantId: "tenant-b", status: "PUBLISHED" };
+      for (const field of config.fields) {
+        data[field.key] = field.type === "images" ? ["/images/seed/pulau-1.webp", "/images/seed/bukit-1.webp"]
+          : field.type === "image" ? "/images/seed/wanita-1.webp"
+          : field.type === "list" ? ["QA First", "QA Second"]
+          : field.type === "number" ? 125000 : field.type === "integer" ? 4
+          : field.type === "phone" ? "081234567890" : field.type === "date" ? "2026-12-06"
+          : field.type === "link" ? "https://example.invalid/media" : `QA ${field.key} ${run}`;
+      }
+      data[config.titleField] = `QA Detail ${config.label} ${run}`;
+      if (config.hasSlug) data.slug = `qa-detail-${run}-${config.key}`;
+      const item = await CONTENT_STORES[config.key].create(data, "user-superadmin");
+      ids.push(item.id);
+      const path = `/web-b/${publicModule.slug}/${item.id}`;
+      const detail = await fetch(new URL(path, base));
+      assert.equal(detail.status, 200, config.label);
+      const html = await detail.text();
+      assert.ok(html.includes(String(data[config.titleField])), config.label);
+      assert.ok(html.includes(String(data.description)), "Full description");
+      if (config.key === "accommodations") assert.equal((await fetch(new URL(`/akomodasi/${item.id}`, base), { headers: { "X-Web-Slug": "web-b" } })).status, 200, "Production-style clean URLs work");
+      const list = await (await fetch(new URL(`/web-b/${publicModule.slug}`, base))).text();
+      assert.ok(list.includes(path), `${config.label} card links to its detail`);
+      assert.equal((await fetch(new URL(`/web-a/${publicModule.slug}/${item.id}`, base))).status, 404);
+      await db.updateTenantFeature("tenant-b", config.feature, false);
+      assert.equal((await fetch(new URL(path, base))).status, 404, "Disabled feature stays private");
+      await db.updateTenantFeature("tenant-b", config.feature, originalTenant!.features[config.feature] !== false);
+      await CONTENT_STORES[config.key].update(item.id, { status: "DRAFT" }, "user-superadmin");
+      assert.equal((await fetch(new URL(path, base))).status, 404, "Draft stays private");
+      await CONTENT_STORES[config.key].remove(item.id);
+      assert.equal((await fetch(new URL(path, base))).status, 404, "Deleted record stays hidden");
+    }
+    await client.lecturer.create({ data: { id: lecturerId, name: `QA Dosen ${run}`, nidn: "9900000001", expertise: "QA Academic Expertise", photoUrl: "/images/seed/wanita-1.webp" } });
+    const lecturerPath = `/web-b/dosen/${lecturerId}`;
+    const lecturer = await fetch(new URL(lecturerPath, base));
+    assert.equal(lecturer.status, 200);
+    assert.ok((await lecturer.text()).includes("QA Academic Expertise"));
+    assert.ok((await (await fetch(new URL("/web-b/dosen", base))).text()).includes(lecturerPath));
+    assert.equal((await fetch(new URL(`/web-a/dosen/${lecturerId}`, base))).status, 200, "Dosen remain global");
+    const destination = (await db.getDestinations({ tenantId: "tenant-b", status: "PUBLISHED" }))[0];
+    if (destination) assert.equal((await fetch(new URL(`/web-b/destinasi/${destination.slug}`, base))).status, 200);
+    assert.equal((await fetch(new URL("/web-b/unknown-feature/missing", base))).status, 404);
+    assert.equal((await fetch(new URL("/web-b/akomodasi/missing", base))).status, 404);
+  } finally {
+    if (originalTenant) for (const config of Object.values(CONTENT_MODULES)) {
+      await db.updateTenantFeature("tenant-b", config.feature, originalTenant.features[config.feature] !== false);
+    }
+    const where = { id: { in: ids } };
+    await client.accommodation.deleteMany({ where });
+    await client.culinary.deleteMany({ where });
+    await client.vehicle.deleteMany({ where });
+    await client.fashion.deleteMany({ where });
+    await client.tourGuide.deleteMany({ where });
+    await client.grocery.deleteMany({ where });
+    await client.documentation.deleteMany({ where });
+    await client.lecturer.deleteMany({ where: { id: lecturerId } });
     await client.$disconnect();
   }
 });

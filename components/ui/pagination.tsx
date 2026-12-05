@@ -133,12 +133,13 @@ export function Pagination({
   );
 }
 
-/** "Menampilkan x–y dari z" summary plus page navigation; renders nothing when everything fits on one page. */
+/** "Menampilkan x–y dari z" summary plus page navigation. */
 export function PaginationBar({
   page,
   pageSize,
   total,
   noun,
+  showSinglePage = false,
   hrefForPage,
   onPageChange,
   className,
@@ -147,10 +148,11 @@ export function PaginationBar({
   pageSize: number;
   total: number;
   noun: string;
+  showSinglePage?: boolean;
   className?: string;
 }) {
   const totalPages = Math.ceil(total / pageSize);
-  if (totalPages <= 1) return null;
+  if (total === 0 || (totalPages <= 1 && !showSinglePage)) return null;
 
   return (
     <div className={cn("flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-3", className)}>
