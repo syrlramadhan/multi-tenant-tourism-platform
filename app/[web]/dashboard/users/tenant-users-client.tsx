@@ -28,7 +28,6 @@ export function TenantUsersClient({
   const [error, setError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("password123");
   const [phone, setPhone] = useState("");
@@ -47,7 +46,6 @@ export function TenantUsersClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          email,
           username,
           password,
           phone,
@@ -65,7 +63,6 @@ export function TenantUsersClient({
       setUsers((prev) => [data.user, ...prev]);
       setShowModal(false);
       setName("");
-      setEmail("");
       setUsername("");
       setPhone("");
       router.refresh();
@@ -95,7 +92,7 @@ export function TenantUsersClient({
           <thead className="bg-[#f6f9fc] text-[#64748d] font-semibold border-b border-[#e3e8ee]">
             <tr>
               <th className="py-3 px-4">Nama Pengguna</th>
-              <th className="py-3 px-4">Email</th>
+              <th className="py-3 px-4">NIM</th>
               <th className="py-3 px-4">WhatsApp / Telp</th>
               <th className="py-3 px-4">Peran</th>
               <th className="py-3 px-4">Status</th>
@@ -110,8 +107,7 @@ export function TenantUsersClient({
                     <UploaderAvatar name={u.name} avatarUrl={u.avatarUrl} compact />
                   </td>
                   <td className="py-3 px-4 text-[#0d253d] font-medium">
-                    {u.email}
-                    {u.username && <div className="text-[10px] text-[#64748d] font-normal">NIM / Username: {u.username}</div>}
+                    {u.username || "-"}
                   </td>
                   <td className="py-3 px-4 text-[#64748d]">{u.phone || "-"}</td>
                   <td className="py-3 px-4">
@@ -166,19 +162,13 @@ export function TenantUsersClient({
               </div>
 
               <div>
-                <label className="block text-[#0d253d] font-medium mb-1">Email</label>
+                <label className="block text-[#0d253d] font-medium mb-1">NIM</label>
                 <Input
-                  type="email"
                   required
-                  placeholder="rina@wisata.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[#0d253d] font-medium mb-1">NIM / Username (opsional, untuk login)</label>
-                <Input
+                  inputMode="numeric"
+                  pattern="[0-9]{5,20}"
+                  minLength={5}
+                  maxLength={20}
                   placeholder="Misal: 2546001"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}

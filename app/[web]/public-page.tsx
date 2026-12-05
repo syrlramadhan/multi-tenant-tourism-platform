@@ -9,8 +9,6 @@ import {
   Phone,
   Mail,
   IdCard,
-  Languages,
-  Award,
   CalendarDays,
   Landmark,
   ShoppingBag,
@@ -28,7 +26,7 @@ import { PaginationBar } from "@/components/ui/pagination";
 import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
 import { canOptimizeImage } from "@/lib/destination-images";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS } from "@/lib/social-links";
-import { PUBLIC_MODULES, type PublicSection } from "@/lib/public-modules";
+import { PUBLIC_MODULES, getSpreadsheetGuideUsers, type PublicSection } from "@/lib/public-modules";
 import { PublicHeader } from "./public-header";
 import { SiteFooter } from "./site-footer";
 
@@ -39,7 +37,6 @@ const SECTION_PAGE_SIZE = {
   fashion: 6,
   kendaraan: 4,
   kuliner: 4,
-  "tour-guides": 6,
   umkm: 6,
   dokumentasi: 6,
 } as const;
@@ -93,7 +90,6 @@ export default async function PublicWebPage({
     fashionPage,
     vehiclePage,
     culinaryPage,
-    tourGuidePage,
     groceryPage,
     documentationPage,
     lecturers,
@@ -105,7 +101,6 @@ export default async function PublicWebPage({
       section === "fashion" ? db.getFashionPage(publishedPage("fashion")) : emptyPage,
       section === "kendaraan" ? db.getVehiclesPage(publishedPage("kendaraan")) : emptyPage,
       section === "kuliner" ? db.getCulinariesPage(publishedPage("kuliner")) : emptyPage,
-      section === "tour-guides" ? db.getTourGuidesPage(publishedPage("tour-guides")) : emptyPage,
       section === "umkm" ? db.getGroceriesPage(publishedPage("umkm")) : emptyPage,
       section === "dokumentasi" ? db.getDocumentationsPage(publishedPage("dokumentasi")) : emptyPage,
       section === "dosen" ? db.getLecturers() : [],
@@ -116,7 +111,6 @@ export default async function PublicWebPage({
   const culinaries = culinaryPage.items;
   const vehicles = vehiclePage.items;
   const fashionItems = fashionPage.items;
-  const tourGuides = tourGuidePage.items;
   const groceries = groceryPage.items;
   const documentations = documentationPage.items;
   const heroFallback = currentModule && ("heroImage" in currentModule ? currentModule.heroImage : currentModule.image);
@@ -131,9 +125,7 @@ export default async function PublicWebPage({
     dokumentasi: documentations[0]?.gallery[0],
     dosen: undefined,
   }[section] || heroFallback) : undefined;
-  // Everyone working on this website is listed as its guide team; coordinators (website admins) first.
-  const guideTeam = allUsers
-    .filter((u) => u.status === "ACTIVE" && u.tenantMemberships.some((m) => m.tenantId === tenant.id))
+  const guideTeam = getSpreadsheetGuideUsers(allUsers, tenant.id)
     .map((u) => ({
       ...u,
       isCoordinator: u.tenantMemberships.some((m) => m.tenantId === tenant.id && m.role === "WEBSITE_ADMIN"),
@@ -271,7 +263,7 @@ export default async function PublicWebPage({
             ))}
           </div>
         )}
-        {section && section !== "dosen" && destinationPage.total + accommodationPage.total + fashionPage.total + vehiclePage.total + culinaryPage.total + tourGuidePage.total + groceryPage.total + documentationPage.total === 0 && !(section === "tour-guides" && guideTeam.length > 0) && (
+        {section && section !== "dosen" && destinationPage.total + accommodationPage.total + fashionPage.total + vehiclePage.total + culinaryPage.total + groceryPage.total + documentationPage.total === 0 && !(section === "tour-guides" && guideTeam.length > 0) && (
           <p className="max-w-7xl mx-auto px-6 text-sm text-[#64748d]">Belum ada data {currentModule?.label.toLowerCase()}.</p>
         )}
         {/* SECTION 1: DESTINASI WISATA */}
@@ -625,8 +617,8 @@ export default async function PublicWebPage({
           </section>
         )}
 
-        {/* SECTION 6: TOUR GUIDES & THE WEBSITE'S TEAM */}
-        {section === "tour-guides" && (tourGuides.length > 0 || guideTeam.length > 0) && (
+        {/* SECTION 6: THE WEBSITE'S IMPORTED GUIDE TEAM */}
+        {section === "tour-guides" && guideTeam.length > 0 && (
           <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
             <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
               Pemandu Wisata
@@ -634,78 +626,6 @@ export default async function PublicWebPage({
             <h2 className="text-xl font-light text-[#0d253d]">
               Tim Pemandu {settings.siteName}
             </h2>
-
-            {tourGuides.length > 0 && (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {tourGuides.map((g) => (
-                    <Card
-                      key={g.id}
-                      variant="light"
-                      className="p-0 overflow-hidden group hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
-                    >
-                      <div className="relative aspect-[4/3] bg-[#e3e8ee] overflow-hidden flex items-center justify-center text-3xl font-light text-[#1c1e54]">
-                        {g.profileImage ? (
-                          <Image
-                            src={g.profileImage}
-                            alt={g.name}
-                            fill
-                            className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
-                            sizes="(max-width: 768px) 100vw, 33vw"
-                            unoptimized={!canOptimizeImage(g.profileImage)}
-                          />
-                        ) : (
-                          <span>{initials(g.name)}</span>
-                        )}
-                        <div className="absolute top-3 left-3">
-                          <Badge variant="subdued" className="bg-white/90 backdrop-blur-sm text-[#0d253d]">
-                            {g.experienceYears} Tahun Pengalaman
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <div className="p-5 flex-1 flex flex-col gap-3">
-                        <div>
-                          <h3 className="text-base font-medium text-[#0d253d]">{g.name}</h3>
-                          <span className="text-xs font-medium text-[#533afd]">{g.expertise}</span>
-                        </div>
-                        {g.description && (
-                          <p className="text-xs text-[#64748d] leading-relaxed line-clamp-3">{g.description}</p>
-                        )}
-                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
-                          {g.location && (
-                            <p className="flex items-start gap-1.5">
-                              <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
-                              <span>{g.location}</span>
-                            </p>
-                          )}
-                          {g.languages.length > 0 && (
-                            <p className="flex items-start gap-1.5">
-                              <Languages className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
-                              <span>{g.languages.join(", ")}</span>
-                            </p>
-                          )}
-                          {g.portfolio && (
-                            <p className="flex items-start gap-1.5">
-                              <Award className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
-                              <span>{g.portfolio}</span>
-                            </p>
-                          )}
-                        </div>
-                        <WhatsAppButton
-                          phone={g.whatsappNumber}
-                          label="Hubungi via WhatsApp"
-                          size="sm"
-                          className="mt-auto w-full"
-                        />
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-
-                {sectionPagination("tour-guides", tourGuidePage, "pemandu", "pt-2")}
-              </>
-            )}
 
             {guideTeam.length > 0 && (
               <div className="space-y-3 pt-4">
@@ -723,7 +643,7 @@ export default async function PublicWebPage({
                       <div className="px-5 pb-5 -mt-10 flex-1 flex flex-col items-center text-center gap-3">
                         <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-lg font-medium text-[#1c1e54]">
                           {u.avatarUrl ? (
-                            <Image src={u.avatarUrl} alt={u.name} fill sizes="80px" className="object-cover" />
+                            <Image src={u.avatarUrl} alt={u.name} fill sizes="80px" unoptimized={!canOptimizeImage(u.avatarUrl)} className="object-cover" />
                           ) : (
                             <span>{initials(u.name)}</span>
                           )}
@@ -742,16 +662,6 @@ export default async function PublicWebPage({
                                 {/^\d+$/.test(u.username) ? "NIM" : "Username"} {u.username}
                               </span>
                             </p>
-                          )}
-                          {/* Imported students only have a placeholder <NIM>@mahasiswa.invalid address */}
-                          {!u.email.endsWith(".invalid") && (
-                            <a
-                              href={`mailto:${u.email}`}
-                              className="flex items-center justify-center gap-1.5 hover:text-[#533afd] min-w-0"
-                            >
-                              <Mail className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
-                              <span className="truncate">{u.email}</span>
-                            </a>
                           )}
                           {u.phone && (
                             <p className="flex items-center justify-center gap-1.5">

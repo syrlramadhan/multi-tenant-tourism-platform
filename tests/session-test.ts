@@ -3,7 +3,8 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { readSessionToken } from "../lib/auth";
 import { createDraftStore } from "../lib/form-draft";
-import { PUBLIC_MODULES } from "../lib/public-modules";
+import { PUBLIC_MODULES, getSpreadsheetGuideUsers } from "../lib/public-modules";
+import { INITIAL_USERS } from "../lib/db/mock-data";
 import { existsSync } from "node:fs";
 
 const secret = "test-session-secret-only-not-for-production";
@@ -47,6 +48,19 @@ const storage = () => {
   const data = new Map<string, string>();
   return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
 };
+test("public guides include every active spreadsheet account for the website, not demo or manual users", () => {
+  const base = INITIAL_USERS.find((user) => user.id === "user-author-a")!;
+  const first = { ...base, id: "user-9900001", username: "9900001", name: "Imported One" };
+  const second = { ...base, id: "user-9900002", username: "changed-username", email: "updated@example.invalid", name: "Imported Two" };
+  const other = { ...base, id: "user-9900003", tenantMemberships: [{ tenantId: "tenant-b", role: "CONTENT_MANAGER" as const }] };
+  const inactive = { ...base, id: "user-9900004", status: "INACTIVE" as const };
+  const manual = { ...base, id: "manually-created", username: "9900005" };
+  const superadmin = { ...base, id: "user-9900006", isSuperadmin: true };
+  const users = [...INITIAL_USERS, first, second, other, inactive, manual, superadmin];
+  assert.deepEqual(getSpreadsheetGuideUsers(users, "tenant-a").map((user) => user.id), [first.id, second.id]);
+  assert.deepEqual(getSpreadsheetGuideUsers(users, "tenant-b").map((user) => user.id), [other.id]);
+  assert.deepEqual(getSpreadsheetGuideUsers(users, "tenant-c"), []);
+});
 test("draft survives remount, keeps photos and attractions, clears after success", () => {
   const memory = storage();
   const initial = { name: "", photos: [] as string[], attractions: [] as { name: string }[] };

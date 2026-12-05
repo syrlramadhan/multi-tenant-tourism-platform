@@ -212,18 +212,6 @@ function exampleContent(tenant: (typeof INITIAL_TENANTS)[number], superadminId: 
       whatsappNumber: "",
       isFeatured: false,
     },
-    tourGuide: {
-      ...common("tour-guide"),
-      name: `Pemandu Contoh - ${place}`,
-      profileImage: null,
-      description: `Profil contoh pemandu wisata untuk website ${place}. Ganti dengan profil dan kontak pemandu sebenarnya.`,
-      experienceYears: 1,
-      languages: ["Bahasa Indonesia"],
-      expertise: "Wisata lokal",
-      portfolio: "Portofolio contoh",
-      location: place,
-      whatsappNumber: "",
-    },
     grocery: {
       ...common("umkm"),
       storeName: `Contoh UMKM - ${place}`,
@@ -283,7 +271,6 @@ async function seedExampleContent(superadminId: string): Promise<number> {
       [prisma.fashion.count({ where }), [prisma.fashion.createMany({ data: [c.fashion], ...skip })]],
       [prisma.vehicle.count({ where }), [prisma.vehicle.createMany({ data: [c.vehicle], ...skip })]],
       [prisma.culinary.count({ where }), [prisma.culinary.createMany({ data: [c.culinary], ...skip })]],
-      [prisma.tourGuide.count({ where }), [prisma.tourGuide.createMany({ data: [c.tourGuide], ...skip })]],
       [prisma.grocery.count({ where }), [prisma.grocery.createMany({ data: [c.grocery], ...skip })]],
       [prisma.documentation.count({ where }), [prisma.documentation.createMany({ data: [c.documentation], ...skip })]],
     ];

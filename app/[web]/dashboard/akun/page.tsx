@@ -12,7 +12,7 @@ export default async function DashboardAccountPage({ params }: { params: Promise
   return (
     <AccountSettings
       name={user.name}
-      login={user.username ? `NIM ${user.username}` : user.email}
+      login={user.isSuperadmin ? user.email : user.username ? `NIM ${user.username}` : "NIM belum diatur"}
       profile={user.tenantMemberships.length > 0 ? { phone: user.phone, socialLinks: user.socialLinks ?? {} } : undefined}
     />
   );

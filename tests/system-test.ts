@@ -17,7 +17,7 @@ import {
   type ContentModuleKey,
 } from "../lib/content-modules";
 import { CONTENT_STORES } from "../lib/content-module-db";
-import { DEVELOPER_USER_ID } from "../lib/db/mock-data";
+import { DEVELOPER_USER_ID, INITIAL_TENANTS } from "../lib/db/mock-data";
 
 // The suite runs against a real database: rows it writes get a per-run suffix and are removed afterwards.
 const runId = Date.now().toString(36);
@@ -98,6 +98,10 @@ async function runTestSuite() {
 
     const waUrl = getWhatsAppUrl("081234567890", "Halo Wisata");
     assert.strictEqual(waUrl, "https://wa.me/6281234567890?text=Halo%20Wisata");
+    for (const tenant of INITIAL_TENANTS) {
+      assert.strictEqual(tenant.settings.contactPhone, "+62 858-4020-0305");
+      assert.strictEqual(getWhatsAppUrl(tenant.settings.contactPhone), "https://wa.me/6285840200305");
+    }
   });
 
   // ---------------------------------------------------------------------------
@@ -149,6 +153,10 @@ async function runTestSuite() {
 
     const tenantE = await db.getTenantById("tenant-e");
     assert.strictEqual(tenantE?.name, "Navigaratours");
+    for (const initialTenant of INITIAL_TENANTS) {
+      const tenant = await db.getTenantById(initialTenant.id);
+      assert.strictEqual(tenant?.settings.contactPhone, "+62 858-4020-0305");
+    }
   });
 
   // ---------------------------------------------------------------------------
@@ -428,7 +436,7 @@ async function runTestSuite() {
 
     assert.strictEqual((await authenticate(` ${nim} `, "Sementara123!")).success, true);
     assert.strictEqual((await authenticate(nim, "salah-sandi")).success, false);
-    assert.strictEqual((await authenticate(`${nim}@mahasiswa.invalid`, "Sementara123!")).success, true);
+    assert.strictEqual((await authenticate(`${nim}@mahasiswa.invalid`, "Sementara123!")).success, false);
 
     const duplicate = await db.createUser({ ...created.user!, email: `lain-${nim}@mahasiswa.invalid`, passwordHash: "x" });
     assert.strictEqual(duplicate.success, false);

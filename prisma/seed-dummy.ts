@@ -331,7 +331,6 @@ const LAST_NAMES = ["Pratama", "Santoso", "Wijaya", "Saputra", "Lestari", "Nugro
 const FEMALE_FIRST_NAMES = new Set(["Citra", "Dewi", "Fitri", "Indah", "Kartika", "Lestari", "Putri", "Sari", "Rina", "Ayu", "Nurul", "Maya", "Wulan"]);
 const portraitFor = (fullName: string) =>
   pickImage(FEMALE_FIRST_NAMES.has(fullName.split(" ")[0]) ? PORTRAITS.female : PORTRAITS.male);
-const FOREIGN_LANGUAGES = ["English", "Mandarin", "Jepang", "Belanda", "Jerman", "Prancis", "Korea", "Arab"];
 const OPENING_HOURS = ["06:00 - 18:00 WIB", "07:00 - 17:00 WIB", "08:00 - 16:00 WIB", "08:00 - 21:00 WIB", "24 Jam"];
 const ROOM_PRICES = ["Rp 250.000 - Rp 450.000 / malam", "Rp 400.000 - Rp 750.000 / malam", "Rp 650.000 - Rp 1.200.000 / malam", "Rp 1.000.000 - Rp 2.500.000 / malam", "Rp 1.500.000 - Rp 3.800.000 / malam"];
 const MEAL_PRICES = ["Rp 10.000 - Rp 35.000", "Rp 15.000 - Rp 50.000", "Rp 25.000 - Rp 90.000", "Rp 35.000 - Rp 180.000"];
@@ -621,26 +620,6 @@ function generateContent(site: SiteProfile, members: Member[]) {
       price: roundTo(int(minPrice, maxPrice), 5_000),
       images: pickImages(images),
       sellerName: seller,
-      location: city(),
-      whatsappNumber: phone(),
-    });
-  });
-
-  uniqueNames(FIRST_NAMES, LAST_NAMES, ITEMS_PER_MODULE).forEach((name, i) => {
-    const base = item("tour_guides", i, name);
-    const expertise = pickSome(t.guide.expertise, 1, 2);
-    const years = int(1, 20);
-    rows.tourGuides.push({
-      ...base,
-      name,
-      profileImage: chance(0.8) ? portraitFor(name) : null,
-      description: `Pemandu ${expertise[0].toLowerCase()} berpengalaman ${years} tahun di kawasan ${city()}.`,
-      experienceYears: years,
-      languages: ["Bahasa Indonesia", pickOne(t.guide.localLanguages), ...pickSome(FOREIGN_LANGUAGES, 0, 2)],
-      expertise: expertise.join(", "),
-      portfolio: chance(0.8)
-        ? `Telah memandu lebih dari ${int(5, 120) * 10} wisatawan domestik dan mancanegara.${chance(0.5) ? " Bersertifikat HPI." : ""}`
-        : null,
       location: city(),
       whatsappNumber: phone(),
     });

@@ -38,7 +38,7 @@ export async function authenticate(
 ): Promise<{ success: boolean; user?: UserData; error?: string }> {
   const login = identifier.trim();
   const user = login.includes("@") ? await db.getUserByEmail(login) : await db.getUserByUsername(login);
-  if (!user) {
+  if (!user || (login.includes("@") && !user.isSuperadmin && user.username)) {
     return { success: false, error: "Email/NIM atau kata sandi tidak valid." };
   }
 

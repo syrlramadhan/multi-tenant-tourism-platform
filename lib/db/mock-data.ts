@@ -289,7 +289,7 @@ const DEFAULT_PASSWORD_HASH = bcrypt.hashSync("password123", 8);
 export const DEVELOPER_USER_ID = "user-developer";
 
 // Every website uses the same template; only the name differs.
-function website(code: string, name: string, contactPhone: string): TenantData {
+function website(code: string, name: string): TenantData {
   return {
     id: `tenant-${code}`,
     name,
@@ -307,7 +307,7 @@ function website(code: string, name: string, contactPhone: string): TenantData {
       heroSubtitle:
         "Temukan destinasi terbaik, penginapan nyaman, kuliner khas, sewa kendaraan, dan pemandu lokal terpercaya dalam satu portal.",
       heroBannerUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1600&auto=format&fit=crop&q=80",
-      contactPhone,
+      contactPhone: "+62 858-4020-0305",
       contactEmail: `kontak@${name.toLowerCase()}.id`,
       contactAddress: "Jl. Pariwisata Raya No. 1, Kota Wisata",
       seoTitle: `${name} — Portal Wisata Nusantara`,
@@ -328,11 +328,11 @@ function website(code: string, name: string, contactPhone: string): TenantData {
 }
 
 export const INITIAL_TENANTS: TenantData[] = [
-  website("a", "Nusavista", "081234567890"),
-  website("b", "3BSpace", "081398765432"),
-  website("c", "CExplorers", "081122334455"),
-  website("d", "Upwithurdream", "081255667788"),
-  website("e", "Navigaratours", "081366778899"),
+  website("a", "Nusavista"),
+  website("b", "3BSpace"),
+  website("c", "CExplorers"),
+  website("d", "Upwithurdream"),
+  website("e", "Navigaratours"),
 ];
 
 export const INITIAL_USERS: UserWithPassword[] = [

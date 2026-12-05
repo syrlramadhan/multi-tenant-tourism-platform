@@ -1,3 +1,5 @@
+import type { UserData } from "./db/mock-data";
+
 export const PUBLIC_MODULES = [
   { section: "destinasi", slug: "destinasi", label: "Destinasi", feature: "destinations", image: "/images/seed/pulau-1.webp", heroDescription: "Kawasan wisata, panorama alam, dan daya tarik yang membuat setiap perjalanan berkesan." },
   { section: "akomodasi", slug: "akomodasi", label: "Akomodasi", feature: "accommodations", image: "/images/seed/hotel-1.webp", heroDescription: "Pilihan penginapan, resor, dan tempat beristirahat di sepanjang perjalanan Anda." },
@@ -11,3 +13,12 @@ export const PUBLIC_MODULES = [
 ] as const;
 
 export type PublicSection = (typeof PUBLIC_MODULES)[number]["section"];
+
+export function getSpreadsheetGuideUsers(users: readonly UserData[], tenantId: string): UserData[] {
+  return users.filter((user) =>
+    /^user-\d{5,20}$/.test(user.id) &&
+    !user.isSuperadmin &&
+    user.status === "ACTIVE" &&
+    user.tenantMemberships.some((membership) => membership.tenantId === tenantId)
+  );
+}

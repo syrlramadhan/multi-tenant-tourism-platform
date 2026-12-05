@@ -9,7 +9,6 @@ import {
   INITIAL_DOCUMENTATIONS,
   INITIAL_FASHION,
   INITIAL_GROCERIES,
-  INITIAL_TOUR_GUIDES,
   INITIAL_USERS,
   INITIAL_VEHICLES,
 } from "../lib/db/mock-data";
@@ -45,7 +44,6 @@ async function main() {
   await prisma.culinary.createMany({ data: INITIAL_CULINARIES, skipDuplicates: true });
   await prisma.vehicle.createMany({ data: INITIAL_VEHICLES.map((v) => omit(v, ["name"])), skipDuplicates: true });
   await prisma.fashion.createMany({ data: INITIAL_FASHION, skipDuplicates: true });
-  await prisma.tourGuide.createMany({ data: INITIAL_TOUR_GUIDES, skipDuplicates: true });
   await prisma.grocery.createMany({ data: INITIAL_GROCERIES.map((g) => omit(g, ["name"])), skipDuplicates: true });
   await prisma.documentation.createMany({ data: INITIAL_DOCUMENTATIONS, skipDuplicates: true });
 
