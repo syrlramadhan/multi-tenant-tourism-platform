@@ -119,6 +119,18 @@ export default async function PublicWebPage({
   const tourGuides = tourGuidePage.items;
   const groceries = groceryPage.items;
   const documentations = documentationPage.items;
+  const heroFallback = currentModule && ("heroImage" in currentModule ? currentModule.heroImage : currentModule.image);
+  const heroImage = section ? ({
+    destinasi: destinations[0]?.mainImage,
+    akomodasi: accommodations[0]?.images[0],
+    fashion: fashionItems[0]?.images[0],
+    kendaraan: vehicles[0]?.images[0],
+    kuliner: culinaries[0]?.images[0],
+    "tour-guides": undefined,
+    umkm: groceries[0]?.images[0],
+    dokumentasi: documentations[0]?.gallery[0],
+    dosen: undefined,
+  }[section] || heroFallback) : undefined;
   // Everyone working on this website is listed as its guide team; coordinators (website admins) first.
   const guideTeam = allUsers
     .filter((u) => u.status === "ACTIVE" && u.tenantMemberships.some((m) => m.tenantId === tenant.id))
@@ -215,14 +227,35 @@ export default async function PublicWebPage({
       </header>}
 
       {currentModule && (
-        <header className="max-w-7xl w-full mx-auto px-6 pt-32 lg:pt-24 pb-6 border-b">
-          <a href={`/${web}`} className="text-xs text-[#64748d] hover:underline">{settings.siteName}</a>
-          <h1 className="text-3xl font-light mt-3">{currentModule.label}</h1>
+        <header className="relative isolate mt-[100px] lg:mt-14 h-[min(420px,48svh)] overflow-hidden bg-[#0d253d] text-white">
+          <Image
+            src={heroImage ?? currentModule.image}
+            alt=""
+            fill
+            preload
+            sizes="100vw"
+            unoptimized={!canOptimizeImage(heroImage ?? currentModule.image)}
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-black/10" />
+          <div className="relative max-w-7xl mx-auto h-full px-6 py-8 sm:py-10 lg:py-12 flex flex-col justify-end gap-3 [@media(max-height:500px)]:py-4">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-white/90">
+              <a href={`/${web}`} className="hover:text-white hover:underline">{settings.siteName}</a>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">{currentModule.label}</span>
+            </nav>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-light leading-tight tracking-normal break-words">
+              {currentModule.label}
+            </h1>
+            <p className="max-w-lg text-sm sm:text-base leading-relaxed text-white/95 [@media(max-height:500px)]:hidden">
+              {currentModule.heroDescription}
+            </p>
+          </div>
         </header>
       )}
 
       {/* Main Content Sections */}
-      <main className="flex-1 space-y-24 py-16">
+      <main className={`flex-1 space-y-24 ${section ? "py-10 sm:py-12" : "py-16"}`}>
         {!section && (
           <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {visibleModules.map((item) => (

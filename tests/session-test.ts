@@ -29,10 +29,18 @@ test("expired, malformed, tampered and foreign signatures are rejected", () => {
   assert.equal(readSessionToken(`changed${valid}`, now), null);
   assert.equal(readSessionToken(`${valid.slice(0, -1)}!`, now), null);
 });
-test("all public modules have distinct URLs and real images", () => {
+test("all public modules have distinct URLs, hero descriptions and real images", () => {
   assert.equal(PUBLIC_MODULES.length, 9);
   assert.equal(new Set(PUBLIC_MODULES.map((item) => item.slug)).size, 9);
-  for (const item of PUBLIC_MODULES) assert.ok(existsSync(`public${item.image}`), item.image);
+  assert.equal(new Set(PUBLIC_MODULES.map((item) => item.heroDescription)).size, 9);
+  for (const item of PUBLIC_MODULES) {
+    assert.ok(item.heroDescription.trim().length > 30, item.label);
+    const images = "heroImage" in item ? [item.image, item.heroImage] : [item.image];
+    for (const image of images) {
+      if (image.startsWith("/")) assert.ok(existsSync(`public${image}`), image);
+      else assert.equal(new URL(image).protocol, "https:");
+    }
+  }
 });
 
 const storage = () => {
