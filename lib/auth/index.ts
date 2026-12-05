@@ -88,13 +88,26 @@ export async function clearSession() {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
+export async function refreshSession(): Promise<SessionPayload | null> {
+  const session = await getCurrentUser();
+  if (!session) return null;
+  const user = await db.getUserById(session.userId);
+  if (!user || user.status !== "ACTIVE") return null;
+  await createSession(user);
+  return { ...session, tenantMemberships: user.tenantMemberships, isSuperadmin: user.isSuperadmin };
+}
+
 /**
  * Retrieves currently logged-in user from session (null if missing, tampered, or expired)
  */
 export async function getCurrentUser(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
-  const [data, signature] = cookieStore.get(SESSION_COOKIE_NAME)?.value.split(".") ?? [];
-  if (!data || !signature) return null;
+  return readSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+}
+
+export function readSessionToken(token: string | undefined, now = Date.now()): SessionPayload | null {
+  const [data, signature, extra] = token?.split(".") ?? [];
+  if (!data || !signature || extra !== undefined) return null;
 
   const expected = Buffer.from(signSessionData(data));
   const actual = Buffer.from(signature);
@@ -102,7 +115,7 @@ export async function getCurrentUser(): Promise<SessionPayload | null> {
 
   try {
     const { exp, ...session } = JSON.parse(Buffer.from(data, "base64url").toString("utf-8"));
-    if (typeof exp !== "number" || exp * 1000 < Date.now()) return null;
+    if (typeof exp !== "number" || exp * 1000 <= now) return null;
     return session as SessionPayload;
   } catch {
     return null;

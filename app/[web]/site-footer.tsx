@@ -1,14 +1,11 @@
 import React from "react";
 import { Mail, Phone } from "lucide-react";
 import type { TenantData } from "@/lib/db/mock-data";
+import { PUBLIC_MODULES } from "@/lib/public-modules";
 
-/**
- * Footer of every public page. Section links point at the homepage sections:
- * pass `linkBase` = "" on the homepage itself and the homepage path on other pages.
- */
 export function SiteFooter({ tenant, linkBase = "" }: { tenant: TenantData; linkBase?: string }) {
   const { settings, features } = tenant;
-  const section = (id: string) => `${linkBase}#${id}`;
+  const modules = PUBLIC_MODULES.filter((item) => !item.feature || features[item.feature] !== false);
 
   return (
     <footer className="border-t border-[#e3e8ee] bg-[#f6f9fc] py-16 px-6 text-xs text-[#64748d]">
@@ -25,15 +22,7 @@ export function SiteFooter({ tenant, linkBase = "" }: { tenant: TenantData; link
         <div>
           <h4 className="font-semibold text-[#0d253d] mb-3 uppercase tracking-wider text-[11px]">Navigasi Modul</h4>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {features.destinations !== false && <li><a href={section("destinasi")} className="hover:text-[#533afd]">Destinasi</a></li>}
-            {features.accommodations !== false && <li><a href={section("akomodasi")} className="hover:text-[#533afd]">Akomodasi</a></li>}
-            {features.fashion !== false && <li><a href={section("fashion")} className="hover:text-[#533afd]">Fashion</a></li>}
-            {features.vehicles !== false && <li><a href={section("kendaraan")} className="hover:text-[#533afd]">Transportasi</a></li>}
-            {features.culinary !== false && <li><a href={section("kuliner")} className="hover:text-[#533afd]">Kuliner</a></li>}
-            {features.tour_guides !== false && <li><a href={section("tour-guides")} className="hover:text-[#533afd]">Tour Guide</a></li>}
-            {features.groceries !== false && <li><a href={section("umkm")} className="hover:text-[#533afd]">UMKM</a></li>}
-            {features.documentations !== false && <li><a href={section("dokumentasi")} className="hover:text-[#533afd]">Dokumentasi</a></li>}
-            <li><a href={section("dosen")} className="hover:text-[#533afd]">Dosen</a></li>
+            {modules.map((item) => <li key={item.slug}><a href={`${linkBase}/${item.slug}`} className="hover:text-[#533afd]">{item.label}</a></li>)}
           </ul>
         </div>
 

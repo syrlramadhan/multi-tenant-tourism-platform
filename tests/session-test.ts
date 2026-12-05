@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import { readSessionToken } from "../lib/auth";
+import { createDraftStore } from "../lib/form-draft";
+import { PUBLIC_MODULES } from "../lib/public-modules";
+import { existsSync } from "node:fs";
+
+const secret = "test-session-secret-only-not-for-production";
+process.env.SESSION_SECRET = secret;
+const now = 1_800_000_000_000;
+const payload = { userId: "test-user", email: "test@example.invalid", name: "Test", isSuperadmin: false, tenantMemberships: [{ tenantId: "tenant-a", role: "CONTENT_MANAGER" }] };
+function token(exp: unknown, content = payload) {
+  const data = Buffer.from(JSON.stringify({ ...content, exp })).toString("base64url");
+  return `${data}.${createHmac("sha256", secret).update(data).digest("base64url")}`;
+}
+
+test("valid session keeps its user and memberships", () => {
+  assert.deepEqual(readSessionToken(token(now / 1000 + 60), now), payload);
+});
+test("expired, malformed, tampered and foreign signatures are rejected", () => {
+  assert.equal(readSessionToken(token(now / 1000), now), null);
+  assert.equal(readSessionToken(token(now / 1000 - 1), now), null);
+  assert.equal(readSessionToken(token("forever"), now), null);
+  assert.equal(readSessionToken(undefined, now), null);
+  assert.equal(readSessionToken("malformed.token", now), null);
+  const valid = token(now / 1000 + 60);
+  assert.equal(readSessionToken(`${valid}.extra`, now), null);
+  assert.equal(readSessionToken(`changed${valid}`, now), null);
+  assert.equal(readSessionToken(`${valid.slice(0, -1)}!`, now), null);
+});
+test("all public modules have distinct URLs and real images", () => {
+  assert.equal(PUBLIC_MODULES.length, 9);
+  assert.equal(new Set(PUBLIC_MODULES.map((item) => item.slug)).size, 9);
+  for (const item of PUBLIC_MODULES) assert.ok(existsSync(`public${item.image}`), item.image);
+});
+
+const storage = () => {
+  const data = new Map<string, string>();
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
+};
+test("draft survives remount, keeps photos and attractions, clears after success", () => {
+  const memory = storage();
+  const initial = { name: "", photos: [] as string[], attractions: [] as { name: string }[] };
+  const first = createDraftStore("user-a:destination:new", initial, () => memory);
+  first.setValue({ name: "Draft", photos: ["https://example.invalid/photo"], attractions: [{ name: "DTW" }] });
+  const restored = createDraftStore("user-a:destination:new", initial, () => memory);
+  assert.deepEqual(restored.getSnapshot(), first.getSnapshot());
+  const other = createDraftStore("user-b:destination:new", initial, () => memory);
+  assert.deepEqual(other.getSnapshot(), initial);
+  restored.clear();
+  assert.equal(memory.getItem("user-a:destination:new"), null);
+});
+test("corrupt, expired and disabled drafts are ignored; storage failure keeps inputs", () => {
+  const memory = storage();
+  memory.setItem("bad", "{invalid");
+  assert.deepEqual(createDraftStore("bad", { name: "" }, () => memory).getSnapshot(), { name: "" });
+  memory.setItem("old", JSON.stringify({ version: 1, savedAt: Date.now() - 2 * 86400000, value: { name: "Old" } }));
+  assert.deepEqual(createDraftStore("old", { name: "" }, () => memory).getSnapshot(), { name: "" });
+  const disabled = createDraftStore("readonly", { name: "" }, () => memory, false);
+  disabled.setValue({ name: "No storage" });
+  assert.equal(memory.getItem("readonly"), null);
+  const unavailable = createDraftStore("blocked", { name: "" }, () => { throw new Error("Storage blocked"); });
+  unavailable.setValue({ name: "Still here" });
+  assert.deepEqual(unavailable.getSnapshot(), { name: "Still here" });
+});
+
+test("GET/prefetch cannot log out; renewal validates tokens; POST logs out", { skip: !process.env.TEST_BASE_URL }, async () => {
+  const base = new URL(process.env.TEST_BASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(base.hostname), "HTTP checks must run against an isolated local server");
+  const login = await fetch(new URL("/api/auth/login", base), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: base.origin },
+    body: JSON.stringify({ identifier: "ahmad@wisata-a.com", password: "password123", web: "web-a" }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie")!.split(";")[0];
+  const sessionValue = cookie.slice(cookie.indexOf("=") + 1);
+  const session = readSessionToken(sessionValue)!;
+  assert.ok(session);
+  const logoutGet = await fetch(new URL("/api/auth/logout?web=web-a", base), {
+    headers: { Cookie: cookie, "Next-Router-Prefetch": "1" }, redirect: "manual",
+  });
+  assert.equal(logoutGet.headers.get("set-cookie"), null);
+  const refresh = (value: string, origin = base.origin) => fetch(new URL("/api/auth/session", base), {
+    method: "POST", headers: { Cookie: `tourism_cms_session=${value}`, Origin: origin },
+  });
+  const nearExpiry = token(Math.floor(Date.now() / 1000) + 60, session);
+  const renewed = await refresh(nearExpiry);
+  assert.equal(renewed.status, 200);
+  const renewedValue = renewed.headers.get("set-cookie")!.split(";")[0].split("=")[1];
+  assert.equal(readSessionToken(renewedValue, Date.now() + 6 * 86400000)?.userId, session.userId);
+  assert.equal((await refresh(token(Math.floor(Date.now() / 1000) - 1, session))).status, 401);
+  assert.equal((await refresh("tampered.token")).status, 401);
+  assert.equal((await refresh(sessionValue, "https://foreign.invalid")).status, 403);
+  const logout = await fetch(new URL("/api/auth/logout", base), {
+    method: "POST", headers: { Cookie: cookie, Origin: base.origin },
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie")!, /expires=Thu, 01 Jan 1970/i);
+});

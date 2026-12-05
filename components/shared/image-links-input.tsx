@@ -8,8 +8,7 @@ export const MAX_IMAGE_LINKS = 10;
 
 export type ImageLinkRow = { key: string; url: string };
 
-let rowCounter = 0;
-const newRow = (url = ""): ImageLinkRow => ({ key: `image-link-${++rowCounter}`, url });
+const newRow = (url = ""): ImageLinkRow => ({ key: crypto.randomUUID(), url });
 
 /** Rows for the editor; there is always at least one (empty) row. */
 export const toImageLinkRows = (urls: string[]): ImageLinkRow[] => (urls.length > 0 ? urls : [""]).map(newRow);

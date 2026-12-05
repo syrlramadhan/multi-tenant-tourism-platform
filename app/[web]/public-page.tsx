@@ -1,0 +1,910 @@
+import React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import {
+  MapPin,
+  Sparkles,
+  ArrowRight,
+  Phone,
+  Mail,
+  IdCard,
+  Languages,
+  Award,
+  CalendarDays,
+  Landmark,
+  ShoppingBag,
+  Camera,
+} from "lucide-react";
+import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
+import { db } from "@/lib/db";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { WhatsAppButton } from "@/components/shared/whatsapp-button";
+import { LecturerPhoto } from "@/components/shared/lecturer-photo";
+import { SocialIcon } from "@/components/shared/social-icon";
+import { PaginationBar } from "@/components/ui/pagination";
+import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
+import { canOptimizeImage } from "@/lib/destination-images";
+import { SOCIAL_LABELS, SOCIAL_PLATFORMS } from "@/lib/social-links";
+import { PUBLIC_MODULES, type PublicSection } from "@/lib/public-modules";
+import { PublicHeader } from "./public-header";
+import { SiteFooter } from "./site-footer";
+
+// Each feature page paginates through ?halaman=2.
+const SECTION_PAGE_SIZE = {
+  destinasi: 6,
+  akomodasi: 4,
+  fashion: 6,
+  kendaraan: 4,
+  kuliner: 4,
+  "tour-guides": 6,
+  umkm: 6,
+  dokumentasi: 6,
+} as const;
+type SectionId = keyof typeof SECTION_PAGE_SIZE;
+
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+export default async function PublicWebPage({
+  params,
+  searchParams,
+  section,
+}: {
+  params: Promise<{ web: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  section?: PublicSection;
+}) {
+  const { web } = await params;
+  const query = await searchParams;
+  if (!isWebSlug(web)) {
+    notFound();
+  }
+
+  const tenant = await resolveCurrentTenant(web);
+  if (!tenant) {
+    notFound();
+  }
+
+  const { settings, features } = tenant;
+  const currentModule = PUBLIC_MODULES.find((item) => item.section === section);
+  if (currentModule?.feature && features[currentModule.feature] === false) notFound();
+  const visibleModules = PUBLIC_MODULES.filter((item) => !item.feature || features[item.feature] !== false);
+  const emptyPage = { items: [], total: 0, page: 1 };
+  const publishedPage = (section: SectionId) => ({
+    tenantId: tenant.id,
+    status: "PUBLISHED" as const,
+    page: Number(query.halaman),
+    pageSize: SECTION_PAGE_SIZE[section],
+  });
+
+  // Retrieve published content for this tenant (lecturers are one global list, the same on every website)
+  const [
+    allUsers,
+    destinationPage,
+    accommodationPage,
+    fashionPage,
+    vehiclePage,
+    culinaryPage,
+    tourGuidePage,
+    groceryPage,
+    documentationPage,
+    lecturers,
+  ] =
+    await Promise.all([
+      section === "destinasi" || section === "tour-guides" ? db.getUsers() : [],
+      section === "destinasi" ? db.getDestinationsPage(publishedPage("destinasi")) : emptyPage,
+      section === "akomodasi" ? db.getAccommodationsPage(publishedPage("akomodasi")) : emptyPage,
+      section === "fashion" ? db.getFashionPage(publishedPage("fashion")) : emptyPage,
+      section === "kendaraan" ? db.getVehiclesPage(publishedPage("kendaraan")) : emptyPage,
+      section === "kuliner" ? db.getCulinariesPage(publishedPage("kuliner")) : emptyPage,
+      section === "tour-guides" ? db.getTourGuidesPage(publishedPage("tour-guides")) : emptyPage,
+      section === "umkm" ? db.getGroceriesPage(publishedPage("umkm")) : emptyPage,
+      section === "dokumentasi" ? db.getDocumentationsPage(publishedPage("dokumentasi")) : emptyPage,
+      section === "dosen" ? db.getLecturers() : [],
+    ]);
+  const userMap = new Map(allUsers.map((u) => [u.id, u]));
+  const destinations = destinationPage.items;
+  const accommodations = accommodationPage.items;
+  const culinaries = culinaryPage.items;
+  const vehicles = vehiclePage.items;
+  const fashionItems = fashionPage.items;
+  const tourGuides = tourGuidePage.items;
+  const groceries = groceryPage.items;
+  const documentations = documentationPage.items;
+  // Everyone working on this website is listed as its guide team; coordinators (website admins) first.
+  const guideTeam = allUsers
+    .filter((u) => u.status === "ACTIVE" && u.tenantMemberships.some((m) => m.tenantId === tenant.id))
+    .map((u) => ({
+      ...u,
+      isCoordinator: u.tenantMemberships.some((m) => m.tenantId === tenant.id && m.role === "WEBSITE_ADMIN"),
+      socials: SOCIAL_PLATFORMS.flatMap((platform) => {
+        const url = u.socialLinks?.[platform];
+        return url ? [{ platform, url }] : [];
+      }),
+    }))
+    .sort((a, b) => Number(b.isCoordinator) - Number(a.isCoordinator) || a.name.localeCompare(b.name, "id"));
+
+  const sectionPageHref = (section: SectionId) => (page: number) => {
+    const slug = PUBLIC_MODULES.find((item) => item.section === section)!.slug;
+    return `/${web}/${slug}${page > 1 ? `?halaman=${page}` : ""}`;
+  };
+  const sectionPagination = (
+    section: SectionId,
+    result: { page: number; total: number },
+    noun: string,
+    className?: string
+  ) => (
+    <PaginationBar
+      className={className}
+      page={result.page}
+      pageSize={SECTION_PAGE_SIZE[section]}
+      total={result.total}
+      noun={noun}
+      hrefForPage={sectionPageHref(section)}
+    />
+  );
+
+  return (
+    <div className="min-h-screen bg-white text-[#0d253d] font-sans selection:bg-[#533afd] selection:text-white flex flex-col">
+      <PublicHeader tenant={tenant} web={web} activeSection={section} />
+
+      {/* Hero header; pt-14 matches the fixed navbar's h-14 so the gradient runs under it */}
+      {!section && <header className="relative stripe-hero-mesh border-b border-[#e3e8ee] overflow-hidden pt-24 lg:pt-14">
+        {/* Hero Section */}
+        <div className="max-w-7xl mx-auto px-6 pt-12 pb-24 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 backdrop-blur-sm border border-white text-xs font-medium text-[#533afd] shadow-sm">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Portal Resmi Wisata Terpadu</span>
+            </div>
+
+            <h1 className="display-xxl text-[#0d253d] max-w-2xl leading-[1.05]">
+              {settings.heroTitle}
+            </h1>
+
+            <p className="text-base text-[#273951] font-light max-w-xl leading-relaxed">
+              {settings.heroSubtitle}
+            </p>
+
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <a href={`/${web}/${visibleModules[0].slug}`}>
+                <Button variant="primary" size="lg">
+                  Eksplorasi {visibleModules[0].label}
+                  <ArrowRight className="h-4 w-4 ml-1.5" />
+                </Button>
+              </a>
+
+              <WhatsAppButton
+                phone={settings.contactPhone}
+                size="lg"
+                label="Konsultasi Perjalanan"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 relative">
+            <div className="relative rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,55,112,0.14)] border border-white/60 aspect-[4/3] bg-[#e3e8ee]">
+              <Image
+                src={settings.heroBannerUrl}
+                alt={settings.siteName}
+                fill
+                priority
+                unoptimized={!canOptimizeImage(settings.heroBannerUrl)}
+                className="object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-6 text-white">
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-white/80 block">
+                    Kawasan Terpilih
+                  </span>
+                  <span className="text-base font-medium">{settings.siteName}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>}
+
+      {currentModule && (
+        <header className="max-w-7xl w-full mx-auto px-6 pt-32 lg:pt-24 pb-6 border-b">
+          <a href={`/${web}`} className="text-xs text-[#64748d] hover:underline">{settings.siteName}</a>
+          <h1 className="text-3xl font-light mt-3">{currentModule.label}</h1>
+        </header>
+      )}
+
+      {/* Main Content Sections */}
+      <main className="flex-1 space-y-24 py-16">
+        {!section && (
+          <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleModules.map((item) => (
+              <a key={item.slug} href={`/${web}/${item.slug}`} className="group border rounded-lg overflow-hidden">
+                <div className="relative aspect-[16/9] bg-[#e3e8ee]">
+                  <Image src={item.image} alt={item.label} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
+                </div>
+                <div className="flex items-center justify-between p-5">
+                  <h2 className="text-lg font-medium">{item.label}</h2>
+                  <ArrowRight className="h-4 w-4" />
+                </div>
+              </a>
+            ))}
+          </div>
+        )}
+        {section && section !== "dosen" && destinationPage.total + accommodationPage.total + fashionPage.total + vehiclePage.total + culinaryPage.total + tourGuidePage.total + groceryPage.total + documentationPage.total === 0 && !(section === "tour-guides" && guideTeam.length > 0) && (
+          <p className="max-w-7xl mx-auto px-6 text-sm text-[#64748d]">Belum ada data {currentModule?.label.toLowerCase()}.</p>
+        )}
+        {/* SECTION 1: DESTINASI WISATA */}
+        {section === "destinasi" && destinationPage.total > 0 && (
+          <section id="destinasi" className="max-w-7xl mx-auto px-6 scroll-mt-20">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
+                  Eksplorasi Objek Wisata
+                </span>
+                <h2 className="display-lg text-[#0d253d]">
+                  Destinasi Pilihan & Tempat Menarik
+                </h2>
+              </div>
+              <p className="text-xs text-[#64748d] max-w-md">
+                Jelajahi keindahan alam, panorama spektakuler, dan pengalaman wisata tak terlupakan di {settings.siteName}.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {destinations.map((d) => {
+                const uploader = userMap.get(d.createdById);
+                return (
+                  <Card
+                    key={d.id}
+                    variant="light"
+                    className="p-0 overflow-hidden group hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="relative aspect-[16/10] bg-[#e3e8ee] overflow-hidden">
+                        <Image
+                          src={d.mainImage}
+                          alt={d.name}
+                          fill
+                          unoptimized={!canOptimizeImage(d.mainImage)}
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          sizes="(max-width: 768px) 100vw, 33vw"
+                        />
+                        <div className="absolute top-3 left-3">
+                          <Badge variant="subdued" className="bg-white/90 backdrop-blur-sm text-[#0d253d]">
+                            {d.category}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="p-5 space-y-2.5">
+                        <h3 className="text-base font-medium text-[#0d253d] group-hover:text-[#533afd] transition-colors">
+                          {d.name}
+                        </h3>
+                        <p className="text-xs text-[#64748d] line-clamp-2 leading-relaxed">
+                          {d.shortDescription}
+                        </p>
+
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#64748d] pt-1">
+                          <MapPin className="h-3.5 w-3.5 text-[#533afd]" />
+                          <span>{d.city}, {d.province}</span>
+                        </div>
+                        {d.attractionCount ? (
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#64748d]">
+                            <Landmark className="h-3.5 w-3.5 text-[#533afd]" />
+                            <span>{d.attractionCount} Daya Tarik Wisata (DTW)</span>
+                          </div>
+                        ) : null}
+
+                        {/* Uploader Attribution in Destination Card */}
+                        <div className="pt-2.5 mt-2 border-t border-[#e3e8ee]/70 flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="relative w-6 h-6 rounded-full overflow-hidden bg-[#e3e8ee] flex-shrink-0 border border-white shadow-xs flex items-center justify-center text-[10px] font-semibold text-[#1c1e54]">
+                              {uploader?.avatarUrl ? (
+                                <Image
+                                  src={uploader.avatarUrl}
+                                  alt={uploader.name}
+                                  fill
+                                  className="object-cover"
+                                  sizes="24px"
+                                />
+                              ) : (
+                                <span>{uploader?.name ? uploader.name.slice(0, 2).toUpperCase() : "ST"}</span>
+                              )}
+                            </div>
+                            <div className="truncate">
+                              <span className="text-[11px] font-medium text-[#0d253d] block truncate">
+                                {uploader?.name || "Staf Pengelola"}
+                              </span>
+                              <span className="text-[10px] text-[#64748d] block font-light">
+                                Diunggah {formatIndonesianDate(d.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                          {/* <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex-shrink-0">
+                            Verified
+                          </span> */}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-5 pt-0 border-t border-[#e3e8ee]/80 mt-4 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] text-[#64748d] uppercase tracking-wider block">
+                          Tiket Masuk
+                        </span>
+                        <span className="text-sm font-semibold text-[#0d253d] tnum">
+                          {formatRupiah(d.ticketPrice)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <WhatsAppButton
+                          phone={d.whatsappNumber}
+                          label="WA"
+                          size="sm"
+                          message={`Halo, saya tertarik dengan informasi tiket destinasi: ${d.name}`}
+                        />
+                        <Link href={`/${web}/destinasi/${d.slug}`}>
+                          <Button variant="secondary" size="sm">
+                            Detail
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+
+            {sectionPagination("destinasi", destinationPage, "destinasi", "mt-10")}
+          </section>
+        )}
+
+        {/* SECTION 2: AKOMODASI */}
+        {section === "akomodasi" && accommodations.length > 0 && (
+          <section id="akomodasi" className="max-w-7xl mx-auto px-6 scroll-mt-20">
+            <div className="p-8 md:p-12 card-cream space-y-8">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                  <span className="text-xs font-semibold text-[#9b6829] uppercase tracking-wider block mb-1">
+                    Tempat Menginap Istimewa
+                  </span>
+                  <h2 className="display-lg text-[#0d253d]">
+                    Resor, Kabin, & Vila Peristirahatan
+                  </h2>
+                </div>
+                <p className="text-xs text-[#0d253d]/80 max-w-md">
+                  Menginap dengan kenyamanan prima dan panorama alami yang memanjakan jiwa.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {accommodations.map((a) => (
+                  <div
+                    key={a.id}
+                    className="bg-white rounded-xl p-5 border border-[#ecd5af] shadow-sm flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-[#e3e8ee]">
+                        <Image
+                          src={a.images[0] || "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800"}
+                          alt={a.name}
+                          fill
+                          className="object-cover"
+                          unoptimized={!!a.images[0] && !canOptimizeImage(a.images[0])}
+                        />
+                      </div>
+                      <Badge variant="subdued">{a.accommodationType}</Badge>
+                      <h3 className="text-base font-medium text-[#0d253d]">{a.name}</h3>
+                      <p className="text-xs text-[#64748d]">{a.description}</p>
+                      <div className="text-xs font-semibold text-[#533afd] tnum">
+                        {a.priceRange}
+                      </div>
+                    </div>
+
+                    <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
+                      <span className="text-xs text-[#64748d] flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {a.location}
+                      </span>
+                      <WhatsAppButton
+                        phone={a.whatsappNumber}
+                        label="Reservasi Kamar"
+                        size="sm"
+                        message={`Halo, saya ingin menanyakan ketersediaan kamar di: ${a.name}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {sectionPagination("akomodasi", accommodationPage, "akomodasi")}
+            </div>
+          </section>
+        )}
+
+        {/* SECTION 3: KULINER UNGGULAN */}
+        {section === "kuliner" && culinaries.length > 0 && (
+          <section id="kuliner" className="max-w-7xl mx-auto px-6 scroll-mt-20">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
+                  Cita Rasa Autentik
+                </span>
+                <h2 className="display-lg text-[#0d253d]">
+                  Kuliner Khas & Tempat Makan
+                </h2>
+              </div>
+              <p className="text-xs text-[#64748d] max-w-md">
+                Manjakan lidah dengan sajian rempah khas, hidangan laut segar, dan aroma kopi lokal.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {culinaries.map((c) => (
+                <Card key={c.id} variant="light" className="p-5 flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-[#e3e8ee]">
+                      <Image
+                        src={c.images[0] || "https://images.unsplash.com/photo-1559847844-5315695dadae?w=800"}
+                        alt={c.name}
+                        fill
+                        className="object-cover"
+                        unoptimized={!!c.images[0] && !canOptimizeImage(c.images[0])}
+                      />
+                    </div>
+                    <Badge variant="subdued">{c.culinaryType}</Badge>
+                    <h3 className="text-base font-medium text-[#0d253d]">{c.name}</h3>
+                    <p className="text-xs text-[#64748d]">{c.description}</p>
+                    <div className="text-xs text-[#0d253d]">
+                      <strong>Menu Unggulan:</strong> {c.menu}
+                    </div>
+                  </div>
+
+                  <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#0d253d] tnum">
+                      {c.priceRange}
+                    </span>
+                    <WhatsAppButton
+                      phone={c.whatsappNumber}
+                      label="Pesan Meja / Menu"
+                      size="sm"
+                    />
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            {sectionPagination("kuliner", culinaryPage, "tempat kuliner", "mt-10")}
+          </section>
+        )}
+
+        {/* SECTION 4: KENDARAAN (Sewa Transportasi) */}
+        {section === "kendaraan" && vehicles.length > 0 && (
+          <section id="kendaraan" className="max-w-7xl mx-auto px-6 scroll-mt-20">
+            <div className="p-8 rounded-2xl bg-[#f6f9fc] border border-[#e3e8ee] space-y-6">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block mb-1">
+                  Mobilitas & Transportasi
+                </span>
+                <h2 className="display-lg text-[#0d253d]">
+                  Sewa Kendaraan & Kapal Wisata
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {vehicles.map((v) => (
+                  <div
+                    key={v.id}
+                    className="bg-white rounded-xl p-5 border border-[#e3e8ee] flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-[#e3e8ee] mb-3">
+                        <Image
+                          src={v.images[0] || "/images/seed/mpv-1.webp"}
+                          alt={v.serviceName}
+                          fill
+                          className="object-cover"
+                          unoptimized={!!v.images[0] && !canOptimizeImage(v.images[0])}
+                        />
+                      </div>
+                      <Badge variant="subdued">{v.vehicleType}</Badge>
+                      <h3 className="text-base font-medium text-[#0d253d]">{v.serviceName}</h3>
+                      <p className="text-xs text-[#64748d]">{v.description}</p>
+                      <span className="text-xs text-[#64748d] block">
+                        Kapasitas: {v.capacity} Penumpang
+                      </span>
+                    </div>
+
+                    <div className="pt-4 mt-4 border-t border-[#e3e8ee] flex items-center justify-between">
+                      <span className="text-sm font-semibold text-[#0d253d] tnum">
+                        {formatRupiah(v.rentalPrice)} / hari
+                      </span>
+                      <WhatsAppButton
+                        phone={v.whatsappNumber}
+                        label="Sewa Sekarang"
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {sectionPagination("kendaraan", vehiclePage, "layanan sewa")}
+            </div>
+          </section>
+        )}
+
+        {/* SECTION 5: FASHION */}
+        {section === "fashion" && fashionItems.length > 0 && (
+          <section id="fashion" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
+            <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+              Cenderamata & Oleh-oleh
+            </span>
+            <h2 className="text-xl font-light text-[#0d253d]">
+              Fashion & Kerajinan Tradisional
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {fashionItems.map((f) => (
+                <div
+                  key={f.id}
+                  className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-[#e3e8ee] flex-shrink-0">
+                      <Image
+                        src={f.images[0] || "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400"}
+                        alt={f.name}
+                        fill
+                        className="object-cover"
+                        unoptimized={!!f.images[0] && !canOptimizeImage(f.images[0])}
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#533afd] font-medium block">
+                        {f.category}
+                      </span>
+                      <h4 className="text-xs font-medium text-[#0d253d]">{f.name}</h4>
+                      <span className="text-xs font-semibold text-[#0d253d] tnum">
+                        {formatRupiah(f.price)}
+                      </span>
+                    </div>
+                  </div>
+                  <WhatsAppButton
+                    phone={f.whatsappNumber}
+                    label="Beli"
+                    size="sm"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {sectionPagination("fashion", fashionPage, "produk", "pt-2")}
+          </section>
+        )}
+
+        {/* SECTION 6: TOUR GUIDES & THE WEBSITE'S TEAM */}
+        {section === "tour-guides" && (tourGuides.length > 0 || guideTeam.length > 0) && (
+          <section id="tour-guides" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
+            <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+              Pemandu Wisata
+            </span>
+            <h2 className="text-xl font-light text-[#0d253d]">
+              Tim Pemandu {settings.siteName}
+            </h2>
+
+            {tourGuides.length > 0 && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {tourGuides.map((g) => (
+                    <Card
+                      key={g.id}
+                      variant="light"
+                      className="p-0 overflow-hidden group hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
+                    >
+                      <div className="relative aspect-[4/3] bg-[#e3e8ee] overflow-hidden flex items-center justify-center text-3xl font-light text-[#1c1e54]">
+                        {g.profileImage ? (
+                          <Image
+                            src={g.profileImage}
+                            alt={g.name}
+                            fill
+                            className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            unoptimized={!canOptimizeImage(g.profileImage)}
+                          />
+                        ) : (
+                          <span>{initials(g.name)}</span>
+                        )}
+                        <div className="absolute top-3 left-3">
+                          <Badge variant="subdued" className="bg-white/90 backdrop-blur-sm text-[#0d253d]">
+                            {g.experienceYears} Tahun Pengalaman
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="p-5 flex-1 flex flex-col gap-3">
+                        <div>
+                          <h3 className="text-base font-medium text-[#0d253d]">{g.name}</h3>
+                          <span className="text-xs font-medium text-[#533afd]">{g.expertise}</span>
+                        </div>
+                        {g.description && (
+                          <p className="text-xs text-[#64748d] leading-relaxed line-clamp-3">{g.description}</p>
+                        )}
+                        <div className="space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                          {g.location && (
+                            <p className="flex items-start gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.location}</span>
+                            </p>
+                          )}
+                          {g.languages.length > 0 && (
+                            <p className="flex items-start gap-1.5">
+                              <Languages className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.languages.join(", ")}</span>
+                            </p>
+                          )}
+                          {g.portfolio && (
+                            <p className="flex items-start gap-1.5">
+                              <Award className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{g.portfolio}</span>
+                            </p>
+                          )}
+                        </div>
+                        <WhatsAppButton
+                          phone={g.whatsappNumber}
+                          label="Hubungi via WhatsApp"
+                          size="sm"
+                          className="mt-auto w-full"
+                        />
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+
+                {sectionPagination("tour-guides", tourGuidePage, "pemandu", "pt-2")}
+              </>
+            )}
+
+            {guideTeam.length > 0 && (
+              <div className="space-y-3 pt-4">
+                <p className="text-xs text-[#64748d]">
+                  {guideTeam.length} anggota tim {settings.siteName}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {guideTeam.map((u) => (
+                    <Card
+                      key={u.id}
+                      variant="light"
+                      className="p-0 overflow-hidden hover:shadow-[0_8px_24px_rgba(0,55,112,0.1)] transition-all flex flex-col"
+                    >
+                      <div className="h-14 stripe-hero-mesh" />
+                      <div className="px-5 pb-5 -mt-10 flex-1 flex flex-col items-center text-center gap-3">
+                        <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#e3e8ee] ring-4 ring-white shadow-sm flex items-center justify-center text-lg font-medium text-[#1c1e54]">
+                          {u.avatarUrl ? (
+                            <Image src={u.avatarUrl} alt={u.name} fill sizes="80px" className="object-cover" />
+                          ) : (
+                            <span>{initials(u.name)}</span>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-medium text-[#0d253d]">{u.name}</h3>
+                          <Badge variant={u.isCoordinator ? "primary" : "subdued"}>
+                            {u.isCoordinator ? "Koordinator" : "Pemandu Wisata"}
+                          </Badge>
+                        </div>
+                        <div className="w-full space-y-1.5 text-[11px] text-[#273951] pt-3 border-t border-[#e3e8ee]/70">
+                          {u.username && (
+                            <p className="flex items-center justify-center gap-1.5">
+                              <IdCard className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>
+                                {/^\d+$/.test(u.username) ? "NIM" : "Username"} {u.username}
+                              </span>
+                            </p>
+                          )}
+                          {/* Imported students only have a placeholder <NIM>@mahasiswa.invalid address */}
+                          {!u.email.endsWith(".invalid") && (
+                            <a
+                              href={`mailto:${u.email}`}
+                              className="flex items-center justify-center gap-1.5 hover:text-[#533afd] min-w-0"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span className="truncate">{u.email}</span>
+                            </a>
+                          )}
+                          {u.phone && (
+                            <p className="flex items-center justify-center gap-1.5">
+                              <Phone className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                              <span>{u.phone}</span>
+                            </p>
+                          )}
+                          <p className="flex items-center justify-center gap-1.5">
+                            <CalendarDays className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />
+                            <span>Bergabung {formatIndonesianDate(u.createdAt)}</span>
+                          </p>
+                        </div>
+                        <div className="mt-auto w-full space-y-3">
+                          {u.socials.length > 0 && (
+                            <div className="flex flex-wrap justify-center gap-1.5">
+                              {u.socials.map(({ platform, url }) => (
+                                <a
+                                  key={platform}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow ugc"
+                                  title={SOCIAL_LABELS[platform]}
+                                  aria-label={`${SOCIAL_LABELS[platform]} ${u.name}`}
+                                  className="w-8 h-8 rounded-full bg-[#f6f9fc] text-[#273951] hover:bg-[#533afd] hover:text-white transition-colors flex items-center justify-center"
+                                >
+                                  <SocialIcon platform={platform} className="h-3.5 w-3.5" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          <WhatsAppButton
+                            phone={u.phone}
+                            label="Hubungi via WhatsApp"
+                            size="sm"
+                            className="w-full"
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* SECTION 7: UMKM */}
+        {section === "umkm" && groceryPage.total > 0 && (
+          <section id="umkm" className="max-w-7xl mx-auto px-6 space-y-5 scroll-mt-20">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase block mb-1">Usaha Lokal</span>
+                <h2 className="text-xl font-light text-[#0d253d]">UMKM & Kebutuhan Wisata</h2>
+              </div>
+              <ShoppingBag className="h-5 w-5 text-[#533afd]" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groceries.map((item) => (
+                <Card key={item.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                  {item.images[0] && (
+                    <div className="relative aspect-[16/9] bg-[#e3e8ee]">
+                      <Image
+                        src={item.images[0]}
+                        alt={item.storeName}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        unoptimized={!canOptimizeImage(item.images[0])}
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <h3 className="text-base font-medium text-[#0d253d]">{item.storeName}</h3>
+                    <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
+                    {item.products && (
+                      <p className="text-xs text-[#273951]"><strong>Produk:</strong> {item.products}</p>
+                    )}
+                    {item.address && (
+                      <p className="text-xs text-[#64748d] flex items-start gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-[#533afd] flex-shrink-0" />{item.address}
+                      </p>
+                    )}
+                    <WhatsAppButton phone={item.whatsappNumber} label="Hubungi UMKM" size="sm" className="mt-auto w-full" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+            {sectionPagination("umkm", groceryPage, "UMKM")}
+          </section>
+        )}
+
+        {/* SECTION 8: DOKUMENTASI */}
+        {section === "dokumentasi" && documentationPage.total > 0 && (
+          <section id="dokumentasi" className="max-w-7xl mx-auto px-6 space-y-5 scroll-mt-20">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold text-[#533afd] uppercase block mb-1">Cerita & Kegiatan</span>
+                <h2 className="text-xl font-light text-[#0d253d]">Dokumentasi</h2>
+              </div>
+              <Camera className="h-5 w-5 text-[#533afd]" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {documentations.map((item) => (
+                <Card key={item.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                  {item.gallery[0] && (
+                    <div className="relative aspect-[16/9] bg-[#e3e8ee]">
+                      <Image
+                        src={item.gallery[0]}
+                        alt={item.title}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        unoptimized={!canOptimizeImage(item.gallery[0])}
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <Badge variant="subdued">{item.documentationType}</Badge>
+                      {item.eventDate && <span className="text-[11px] text-[#64748d]">{formatIndonesianDate(item.eventDate)}</span>}
+                    </div>
+                    <h3 className="text-base font-medium text-[#0d253d]">{item.title}</h3>
+                    <p className="text-xs text-[#64748d] line-clamp-3">{item.description}</p>
+                    {item.location && <p className="text-xs text-[#64748d]">{item.location}</p>}
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <a href={item.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Lihat Media</a>
+                      {item.socialMediaLink && <a href={item.socialMediaLink} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#533afd] hover:underline">Media Sosial</a>}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+            {sectionPagination("dokumentasi", documentationPage, "dokumentasi")}
+          </section>
+        )}
+
+        {/* SECTION 9: DOSEN (managed by superadmins, not tied to this website's content) */}
+        {section === "dosen" && <section id="dosen" className="max-w-7xl mx-auto px-6 space-y-4 scroll-mt-20">
+          <span className="text-xs font-semibold text-[#533afd] uppercase tracking-wider block">
+            Dosen
+          </span>
+          <h2 className="text-xl font-light text-[#0d253d]">Daftar Dosen</h2>
+
+          {lecturers.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {lecturers.map((lecturer) => (
+                <div
+                  key={lecturer.id}
+                  className="p-4 rounded-xl border border-[#e3e8ee] bg-white flex items-start gap-3"
+                >
+                  <LecturerPhoto
+                    name={lecturer.name}
+                    photoUrl={lecturer.photoUrl}
+                    className="w-14 h-14 text-sm border-2 border-white shadow-sm"
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <h4 className="text-xs font-medium text-[#0d253d]">{lecturer.name}</h4>
+                    {lecturer.position && (
+                      <span className="text-[11px] text-[#64748d] block">{lecturer.position}</span>
+                    )}
+                    {lecturer.expertise && (
+                      <span className="text-[10px] text-[#533afd] font-medium block">{lecturer.expertise}</span>
+                    )}
+                    {lecturer.nidn && (
+                      <span className="text-[10px] text-[#64748d] block">NIDN/NIP: {lecturer.nidn}</span>
+                    )}
+                    {lecturer.email && (
+                      <a
+                        href={`mailto:${lecturer.email}`}
+                        className="inline-flex items-center gap-1 text-[10px] text-[#533afd] hover:underline max-w-full"
+                      >
+                        <Mail className="h-3 w-3 flex-shrink-0" />
+                        <span className="truncate">{lecturer.email}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#64748d]">Belum ada data dosen.</p>
+          )}
+        </section>}
+      </main>
+
+      <SiteFooter tenant={tenant} linkBase={`/${web}`} />
+    </div>
+  );
+}

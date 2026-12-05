@@ -24,6 +24,7 @@ import {
 import { isWebSlug, resolveTenantFromWebParam } from "@/lib/tenant/resolver";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { DraftUserProvider, SessionGuard } from "@/components/shared/session-guard";
 
 export default async function TenantDashboardLayout({
   children,
@@ -80,7 +81,9 @@ export default async function TenantDashboardLayout({
     .toUpperCase();
 
   return (
+    <DraftUserProvider userId={user.userId}>
     <div className="h-dvh bg-[#f6f9fc] flex flex-col font-sans">
+      <SessionGuard loginHref={`/${web}/login`} />
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Sidebar */}
         <aside className="w-64 bg-white border-r border-[#e3e8ee] flex flex-col justify-between hidden md:flex flex-shrink-0">
@@ -235,13 +238,15 @@ export default async function TenantDashboardLayout({
               >
                 <UserCog className="h-4 w-4" />
               </Link>
-              <Link
-                href={`/api/auth/logout?web=${web}`}
+              <form action={`/api/auth/logout?web=${web}`} method="post">
+              <button
+                type="submit"
                 title="Keluar"
                 className="text-rose-500 hover:text-rose-300 p-1.5 rounded hover:bg-white/10 transition-colors"
               >
                 <LogOut className="h-4 w-4" />
-              </Link>
+              </button>
+              </form>
             </div>
           </div>
         </aside>
@@ -252,5 +257,6 @@ export default async function TenantDashboardLayout({
         </main>
       </div>
     </div>
+    </DraftUserProvider>
   );
 }

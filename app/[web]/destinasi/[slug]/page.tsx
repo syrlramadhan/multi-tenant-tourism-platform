@@ -63,11 +63,11 @@ export default async function ScopedDestinationDetailPage({
       <div className="sticky top-0 z-50 h-14 px-6 flex items-center bg-white/85 backdrop-blur-md border-b border-[#e3e8ee]">
         <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
           <Link
-            href={`/${web}`}
+            href={`/${web}/destinasi`}
             className="inline-flex items-center gap-1.5 text-xs text-[#533afd] hover:underline font-medium min-w-0"
           >
             <ArrowLeft className="h-4 w-4 flex-shrink-0" />
-            <span className="truncate">Kembali ke Beranda {tenant.name}</span>
+            <span className="truncate">Kembali ke Destinasi {tenant.name}</span>
           </Link>
 
           <WhatsAppButton

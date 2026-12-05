@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/card";
 import { ImageLinksInput, MAX_IMAGE_LINKS, toImageLinkRows } from "@/components/shared/image-links-input";
 import { DEFAULT_DESTINATION_IMAGE } from "@/lib/destination-images";
 import type { AttractionItem, DestinationItem } from "@/lib/db/mock-data";
+import { useFormDraft } from "@/components/shared/use-form-draft";
+import { authenticatedFetch } from "@/components/shared/session-guard";
 
 type AttractionDraft = {
   key: string;
@@ -21,8 +23,7 @@ type AttractionDraft = {
   openingHours: string;
 };
 
-let draftCounter = 0;
-const newKey = () => `new-${++draftCounter}`;
+const newKey = () => crypto.randomUUID();
 const toDraft = (a?: AttractionItem): AttractionDraft => ({
   key: a?.id ?? newKey(),
   name: a?.name ?? "",
@@ -51,22 +52,37 @@ export function DestinationForm({
   const backHref = `/${web}/dashboard/destinations`;
   const isEdit = !!initialData;
 
-  const [name, setName] = useState(initialData?.name || "");
-  const [category, setCategory] = useState(initialData?.category || "Wisata Alam & Pesisir");
-  const [shortDescription, setShortDescription] = useState(initialData?.shortDescription || "");
-  const [description, setDescription] = useState(initialData?.description || "");
-  const [address, setAddress] = useState(initialData?.address || "");
-  const [city, setCity] = useState(initialData?.city || "");
-  const [province, setProvince] = useState(initialData?.province || "");
-  const [ticketPrice, setTicketPrice] = useState(initialData?.ticketPrice?.toString() || "25000");
-  const [openingHours, setOpeningHours] = useState(initialData?.openingHours || "08:00 - 17:00 WIB");
-  const [facilities, setFacilities] = useState(initialData?.facilities?.join(", ") || "Parkir, Toilet, Gazebo, Warung");
-  // The first link is the main photo, the rest form the gallery; all of them appear in the slider.
-  const [images, setImages] = useState(() =>
-    toImageLinkRows(initialData ? [initialData.mainImage, ...initialData.gallery] : [DEFAULT_DESTINATION_IMAGE])
-  );
-  const [whatsappNumber, setWhatsappNumber] = useState(initialData?.whatsappNumber || "081234567890");
-  const [attractions, setAttractions] = useState<AttractionDraft[]>(() => initialAttractions.map(toDraft));
+  const [draft, setDraft, clearDraft] = useFormDraft(`${web}:destinations:${initialData?.id ?? "new"}`, () => ({
+    name: initialData?.name || "",
+    category: initialData?.category || "Wisata Alam & Pesisir",
+    shortDescription: initialData?.shortDescription || "",
+    description: initialData?.description || "",
+    address: initialData?.address || "",
+    city: initialData?.city || "",
+    province: initialData?.province || "",
+    ticketPrice: initialData?.ticketPrice?.toString() || "25000",
+    openingHours: initialData?.openingHours || "08:00 - 17:00 WIB",
+    facilities: initialData?.facilities?.join(", ") || "Parkir, Toilet, Gazebo, Warung",
+    images: toImageLinkRows(initialData ? [initialData.mainImage, ...initialData.gallery] : [DEFAULT_DESTINATION_IMAGE]),
+    whatsappNumber: initialData?.whatsappNumber || "081234567890",
+    attractions: initialAttractions.map(toDraft),
+  }), !readOnly);
+  const { name, category, shortDescription, description, address, city, province, ticketPrice, openingHours, facilities, images, whatsappNumber, attractions } = draft;
+  const setter = <Key extends keyof typeof draft>(key: Key) => (value: typeof draft[Key] | ((previous: typeof draft[Key]) => typeof draft[Key])) =>
+    setDraft((previous) => ({ ...previous, [key]: typeof value === "function" ? value(previous[key]) : value }));
+  const setName = setter("name");
+  const setCategory = setter("category");
+  const setShortDescription = setter("shortDescription");
+  const setDescription = setter("description");
+  const setAddress = setter("address");
+  const setCity = setter("city");
+  const setProvince = setter("province");
+  const setTicketPrice = setter("ticketPrice");
+  const setOpeningHours = setter("openingHours");
+  const setFacilities = setter("facilities");
+  const setImages = setter("images");
+  const setWhatsappNumber = setter("whatsappNumber");
+  const setAttractions = setter("attractions");
 
   const updateAttraction = (key: string, field: keyof Omit<AttractionDraft, "key">, value: string) =>
     setAttractions((prev) => prev.map((a) => (a.key === key ? { ...a, [field]: value } : a)));
@@ -111,7 +127,7 @@ export function DestinationForm({
       const url = isEdit ? `/api/destinations/${initialData.id}` : "/api/destinations";
       const method = isEdit ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await authenticatedFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -122,6 +138,7 @@ export function DestinationForm({
         throw new Error(data.error || "Gagal menyimpan destinasi.");
       }
 
+      clearDraft();
       setSuccess("Destinasi berhasil disimpan!");
       setTimeout(() => {
         router.push(backHref);
@@ -138,8 +155,9 @@ export function DestinationForm({
     if (!initialData || !confirm("Apakah Anda yakin ingin menghapus destinasi ini?")) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/destinations/${initialData.id}`, { method: "DELETE" });
+      const res = await authenticatedFetch(`/api/destinations/${initialData.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Gagal menghapus");
+      clearDraft();
       router.push(backHref);
       router.refresh();
     } catch (err: unknown) {

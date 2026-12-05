@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ImageLinksInput, toImageLinkRows, type ImageLinkRow } from "@/components/shared/image-links-input";
+import { useFormDraft } from "@/components/shared/use-form-draft";
+import { authenticatedFetch } from "@/components/shared/session-guard";
 import {
   CONTENT_MODULES,
   fieldMaxLength,
@@ -49,26 +51,27 @@ export function ContentForm({
   const isEdit = !!itemId;
   const itemTitle = String(initialValues?.[contentModule.titleField] ?? "");
 
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
+  const [draft, setDraft, clearDraft] = useFormDraft(`${web}:${moduleKey}:${itemId ?? "new"}`, () => ({
+    values: Object.fromEntries(
       contentModule.fields
         .filter((field) => field.type !== "images")
         .map((field) => {
           const initial = initialValues?.[field.key];
           return [field.key, typeof initial === "string" ? initial : (field.defaultValue ?? "")];
         })
-    )
-  );
-  const [imageLists, setImageLists] = useState<Record<string, ImageLinkRow[]>>(() =>
-    Object.fromEntries(
+    ) as Record<string, string>,
+    imageLists: Object.fromEntries(
       contentModule.fields
         .filter((field) => field.type === "images")
         .map((field) => {
           const initial = initialValues?.[field.key];
           return [field.key, toImageLinkRows(Array.isArray(initial) ? initial : [])];
         })
-    )
-  );
+    ) as Record<string, ImageLinkRow[]>,
+  }), !readOnly);
+  const { values, imageLists } = draft;
+  const setValues = (update: (previous: typeof values) => typeof values) => setDraft((previous) => ({ ...previous, values: update(previous.values) }));
+  const setImageLists = (update: (previous: typeof imageLists) => typeof imageLists) => setDraft((previous) => ({ ...previous, imageLists: update(previous.imageLists) }));
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +91,7 @@ export function ContentForm({
           Object.entries(imageLists).map(([key, rows]) => [key, rows.map((row) => row.url.trim()).filter(Boolean)])
         ),
       };
-      const res = await fetch(isEdit ? `/api/content/${moduleKey}/${itemId}` : `/api/content/${moduleKey}`, {
+      const res = await authenticatedFetch(isEdit ? `/api/content/${moduleKey}/${itemId}` : `/api/content/${moduleKey}`, {
         method: isEdit ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -96,6 +99,7 @@ export function ContentForm({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Gagal menyimpan data.");
 
+      clearDraft();
       setSuccess("Data berhasil disimpan!");
       setTimeout(() => {
         router.push(backHref);
@@ -112,11 +116,12 @@ export function ContentForm({
     if (!itemId || !confirm(`Apakah Anda yakin ingin menghapus ${contentModule.noun} ini?`)) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/content/${moduleKey}/${itemId}`, { method: "DELETE" });
+      const res = await authenticatedFetch(`/api/content/${moduleKey}/${itemId}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Gagal menghapus");
       }
+      clearDraft();
       router.push(backHref);
       router.refresh();
     } catch (err: unknown) {

@@ -1,6 +1,30 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## Getting Started
+## Halaman Publik Dan Sesi CMS
+
+Setiap website memiliki halaman publik terpisah: `/destinasi`, `/akomodasi`,
+`/fashion`, `/transportasi`, `/kuliner`, `/tour-guides`, `/umkm`, `/dokumentasi`,
+dan `/dosen`. Pada localhost, tambahkan prefix website, misalnya
+`/web-a/destinasi`. Menu membuka halaman penuh, bukan anchor pada beranda.
+Pagination menggunakan `?halaman=2`; fitur yang dinonaktifkan tidak dapat dibuka.
+
+Sesi dashboard aktif diperpanjang setiap 5 menit dan ketika tab kembali aktif.
+Logout hanya dilakukan melalui POST dari tombol Keluar, bukan GET/prefetch.
+Formulir destinasi dan modul konten menyimpan draft selama 24 jam di
+`sessionStorage`, terpisah per akun, website, modul, dan data. Draft dipulihkan
+saat reload pada tab yang sama dan dihapus setelah simpan/hapus berhasil.
+Jika sesi sudah berakhir, masuk kembali lewat tab login yang disediakan,
+lalu kembali ke formulir dan simpan ulang.
+
+Produksi wajib menggunakan HTTPS dan `SESSION_SECRET` yang tetap sama setiap
+deploy serta pada semua instance aplikasi. Mengganti secret membatalkan sesi
+yang sudah ada. Sesi yang kedaluwarsa tidak diperpanjang tanpa login ulang.
+
+Tes sesi dan draft tanpa database: `npm run test:session`. Tambahkan
+`TEST_BASE_URL=http://localhost:3100` untuk pemeriksaan HTTP terhadap server
+lokal dengan database demo terisolasi dan secret pengujian yang sesuai.
+
+## Development
 
 First, run the development server:
 

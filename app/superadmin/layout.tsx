@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getWebSlugFromTenantId } from "@/lib/tenant/web-slugs";
+import { DraftUserProvider, SessionGuard } from "@/components/shared/session-guard";
 
 export default async function SuperadminLayout({
   children,
@@ -44,7 +45,9 @@ export default async function SuperadminLayout({
   ];
 
   return (
+    <DraftUserProvider userId={user.userId}>
     <div className="h-dvh bg-[#f6f9fc] flex flex-col font-sans">
+      <SessionGuard loginHref="/login" />
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Dark Navy Superadmin Sidebar */}
         <aside className="w-64 bg-[#1c1e54] text-white flex flex-col justify-between hidden md:flex flex-shrink-0 border-r border-[#273951]">
@@ -102,13 +105,15 @@ export default async function SuperadminLayout({
                 </span>
               </div>
             </div>
-            <Link
-              href="/api/auth/logout"
+            <form action="/api/auth/logout" method="post">
+            <button
+              type="submit"
               title="Keluar"
               className="text-white/60 hover:text-rose-300 p-1.5 rounded hover:bg-white/10 transition-colors"
             >
               <LogOut className="h-4 w-4" />
-            </Link>
+            </button>
+            </form>
           </div>
         </aside>
 
@@ -120,5 +125,6 @@ export default async function SuperadminLayout({
         </main>
       </div>
     </div>
+    </DraftUserProvider>
   );
 }
