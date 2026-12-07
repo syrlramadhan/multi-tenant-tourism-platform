@@ -158,7 +158,7 @@ export default async function ScopedDestinationDetailPage({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {attractions.map((a, index) => (
-                    <Card key={a.id} variant="light" className="p-0 overflow-hidden flex flex-col">
+                    <Card key={a.id} id={`dtw-${a.id}`} variant="light" className="p-0 overflow-hidden flex flex-col scroll-mt-20">
                       <div className="relative aspect-[16/10] bg-[#e3e8ee] flex items-center justify-center">
                         {a.image ? (
                           <Image src={a.image} alt={a.name} fill unoptimized className="object-cover" />

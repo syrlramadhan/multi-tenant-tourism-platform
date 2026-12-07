@@ -15,12 +15,15 @@ import {
   Landmark,
   ShoppingBag,
   Camera,
+  Search,
+  RotateCcw,
 } from "lucide-react";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
 import { LecturerPhoto } from "@/components/shared/lecturer-photo";
 import { SocialIcon } from "@/components/shared/social-icon";
@@ -45,6 +48,7 @@ const SECTION_PAGE_SIZE = {
 } as const;
 type SectionId = keyof typeof SECTION_PAGE_SIZE;
 const GUIDE_TEAM_PAGE_SIZE = 12;
+const TOURISM_SEARCH_PAGE_SIZE = 6;
 
 const initials = (name: string) =>
   name
@@ -78,6 +82,13 @@ export default async function PublicWebPage({
   const currentModule = PUBLIC_MODULES.find((item) => item.section === section);
   if (currentModule?.feature && features[currentModule.feature] === false) notFound();
   const visibleModules = PUBLIC_MODULES.filter((item) => !item.feature || features[item.feature] !== false);
+  const tourismEnabled = !section && features.destinations !== false;
+  const searchValue = (key: string) => typeof query[key] === "string" ? query[key].trim().slice(0, 120) : "";
+  const tourismQuery = searchValue("q");
+  const tourismCategory = searchValue("kategori");
+  const tourismCity = searchValue("kota");
+  const tourismType = searchValue("jenis") === "dtw" ? "attractions" : searchValue("jenis") === "destinasi" ? "destinations" : "all";
+  const hasTourismSearch = typeof query.q === "string" || !!(tourismCategory || tourismCity || tourismType !== "all");
   const emptyPage = { items: [], total: 0, page: 1 };
   const publishedPage = (section: SectionId) => ({
     tenantId: tenant.id,
@@ -98,6 +109,8 @@ export default async function PublicWebPage({
     groceryPage,
     documentationPage,
     lecturers,
+    tourismFilters,
+    tourismPage,
   ] =
     await Promise.all([
       section === "destinasi" || section === "tour-guides" ? db.getUsers() : [],
@@ -110,6 +123,11 @@ export default async function PublicWebPage({
       section === "umkm" ? db.getGroceriesPage(publishedPage("umkm")) : emptyPage,
       section === "dokumentasi" ? db.getDocumentationsPage(publishedPage("dokumentasi")) : emptyPage,
       section === "dosen" ? db.getLecturers() : [],
+      tourismEnabled ? db.getPublicTourismFilters(tenant.id) : { categories: [], cities: [] },
+      tourismEnabled && hasTourismSearch ? db.getPublicTourismPage({
+        tenantId: tenant.id, search: tourismQuery, type: tourismType, category: tourismCategory,
+        city: tourismCity, page: Number(query.halaman), pageSize: TOURISM_SEARCH_PAGE_SIZE,
+      }) : emptyPage,
     ]);
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   const destinations = destinationPage.items;
@@ -190,6 +208,15 @@ export default async function PublicWebPage({
       Detail <ArrowRight className="h-3.5 w-3.5" />
     </Link>
   );
+  const tourismPageHref = (page: number) => {
+    const pageQuery = new URLSearchParams();
+    if (tourismQuery) pageQuery.set("q", tourismQuery);
+    if (tourismType !== "all") pageQuery.set("jenis", tourismType === "attractions" ? "dtw" : "destinasi");
+    if (tourismCategory) pageQuery.set("kategori", tourismCategory);
+    if (tourismCity) pageQuery.set("kota", tourismCity);
+    if (page > 1) pageQuery.set("halaman", String(page));
+    return `/${web}${pageQuery.size ? `?${pageQuery}` : ""}#jelajah`;
+  };
 
   return (
     <div className="min-h-screen bg-white text-[#0d253d] font-sans selection:bg-[#533afd] selection:text-white flex flex-col">
@@ -283,6 +310,74 @@ export default async function PublicWebPage({
 
       {/* Main Content Sections */}
       <main className={`flex-1 space-y-24 ${section ? "py-10 sm:py-12" : "py-16"}`}>
+        {tourismEnabled && (
+          <section id="jelajah" className="max-w-7xl mx-auto px-6 space-y-6 scroll-mt-28">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-light text-[#0d253d]">Jelajah Destinasi &amp; DTW</h2>
+              {hasTourismSearch && <Link href={`/${web}#jelajah`} className="inline-flex items-center gap-1.5 text-xs font-medium text-[#533afd] hover:underline">
+                <RotateCcw className="h-3.5 w-3.5" />Reset
+              </Link>}
+            </div>
+            <form key={JSON.stringify([tourismQuery, tourismType, tourismCategory, tourismCity])} action={`/${web}#jelajah`} method="get" role="search" aria-label="Cari destinasi atau DTW" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <div className="sm:col-span-2 min-w-0">
+                <label htmlFor="tourism-query" className="block text-xs font-medium text-[#273951] mb-1.5">Cari destinasi atau DTW</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748d]" />
+                  <Input id="tourism-query" name="q" type="search" defaultValue={tourismQuery} maxLength={120} placeholder="Nama destinasi atau DTW" className="h-11 pl-10" />
+                </div>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="tourism-type" className="block text-xs font-medium text-[#273951] mb-1.5">Jenis</label>
+                <select id="tourism-type" name="jenis" defaultValue={tourismType === "attractions" ? "dtw" : tourismType === "destinations" ? "destinasi" : "semua"} className="h-11 w-full min-w-0 rounded-lg border border-[#e3e8ee] bg-white px-3 text-sm text-[#273951] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#533afd]/40">
+                  <option value="semua">Semua</option>
+                  <option value="destinasi">Destinasi</option>
+                  <option value="dtw">DTW</option>
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="tourism-category" className="block text-xs font-medium text-[#273951] mb-1.5">Kategori</label>
+                <select id="tourism-category" name="kategori" defaultValue={tourismCategory} className="h-11 w-full min-w-0 rounded-lg border border-[#e3e8ee] bg-white px-3 text-sm text-[#273951] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#533afd]/40">
+                  <option value="">Semua kategori</option>
+                  {tourismFilters.categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="tourism-city" className="block text-xs font-medium text-[#273951] mb-1.5">Kota / Kabupaten</label>
+                <select id="tourism-city" name="kota" defaultValue={tourismCity} className="h-11 w-full min-w-0 rounded-lg border border-[#e3e8ee] bg-white px-3 text-sm text-[#273951] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#533afd]/40">
+                  <option value="">Semua lokasi</option>
+                  {tourismFilters.cities.map((city) => <option key={city} value={city}>{city}</option>)}
+                </select>
+              </div>
+              <Button type="submit" className="h-11 w-full"><Search className="h-4 w-4" />Cari</Button>
+            </form>
+            {hasTourismSearch && <div className="space-y-5">
+              <p role="status" className="text-sm text-[#64748d]">{tourismPage.total} hasil ditemukan</p>
+              {tourismPage.items.length > 0 ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {tourismPage.items.map((item) => (
+                  <Link key={`${item.type}-${item.id}`} href={`/${web}/destinasi/${item.destinationSlug}${item.type === "attraction" ? `#dtw-${item.id}` : ""}`} className="group border border-[#e3e8ee] rounded-lg overflow-hidden flex flex-col min-w-0 hover:shadow-sm transition-shadow">
+                    <div className="relative aspect-[16/9] bg-[#f6f9fc] flex items-center justify-center">
+                      {item.image ? <Image src={item.image} alt={item.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" unoptimized={!canOptimizeImage(item.image)} className="object-cover" /> : <Landmark className="h-8 w-8 text-[#64748d]" />}
+                    </div>
+                    <div className="p-5 flex-1 flex flex-col gap-3">
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant="subdued">{item.type === "attraction" ? "DTW" : "Destinasi"}</Badge>
+                        {item.category && <Badge variant="subdued" className="max-w-full whitespace-normal break-words">{item.category}</Badge>}
+                      </div>
+                      <h3 className="text-base font-medium text-[#0d253d] break-words group-hover:text-[#533afd]">{item.name}</h3>
+                      {item.type === "attraction" && <p className="text-xs text-[#64748d] break-words">{item.destinationName}</p>}
+                      {item.description && <p className="text-xs text-[#64748d] line-clamp-2 break-words">{item.description}</p>}
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1 text-[#64748d]"><MapPin className="h-3.5 w-3.5 shrink-0" />{item.city}</span>
+                        <span className="font-medium text-[#533afd]">{item.ticketPrice > 0 ? formatRupiah(item.ticketPrice) : "Gratis"}</span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div> : <p className="text-sm text-[#273951]">Tidak ada destinasi atau DTW yang sesuai.</p>}
+              <PaginationBar page={tourismPage.page} pageSize={TOURISM_SEARCH_PAGE_SIZE} total={tourismPage.total} noun="hasil" showSinglePage hrefForPage={tourismPageHref} />
+            </div>}
+          </section>
+        )}
         {!section && (
           <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {visibleModules.map((item) => (

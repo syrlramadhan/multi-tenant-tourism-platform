@@ -67,6 +67,25 @@ type ContentFilter = {
 type SortById = { createdAt?: Prisma.SortOrder; id?: Prisma.SortOrder }[];
 type PageRequest = { page: number; pageSize: number };
 type Paginated<T> = { items: T[]; total: number; page: number; totalPages: number };
+export type TourismSearchRequest = PageRequest & {
+  tenantId: string;
+  search?: string;
+  type: "all" | "destinations" | "attractions";
+  category?: string;
+  city?: string;
+};
+export type TourismSearchItem = {
+  id: string;
+  name: string;
+  type: "destination" | "attraction";
+  description: string;
+  image: string;
+  category: string;
+  city: string;
+  destinationName: string;
+  destinationSlug: string;
+  ticketPrice: number;
+};
 
 type OverviewModule = Extract<ContentModuleName, "destinations" | "accommodations" | "culinary" | "vehicles">;
 export type ContentOverviewItem = {
@@ -962,6 +981,75 @@ export const db = {
   // ---------------------------------------------------------------------------
   // 1. DESTINATIONS
   // ---------------------------------------------------------------------------
+  async getPublicTourismFilters(tenantId: string) {
+    const where = { tenantId, status: "PUBLISHED" as const, deletedAt: null };
+    const [categories, cities, attractionCategories] = await Promise.all([
+      prisma.destination.findMany({ where, select: { category: true }, distinct: ["category"] }),
+      prisma.destination.findMany({ where, select: { city: true }, distinct: ["city"] }),
+      prisma.attraction.findMany({ where: { destination: where }, select: { category: true }, distinct: ["category"] }),
+    ]);
+    return {
+      categories: [...new Set([...categories, ...attractionCategories].map((row) => row.category).filter(Boolean))].sort((first, second) => first.localeCompare(second, "id")),
+      cities: cities.map((row) => row.city).filter(Boolean).sort((first, second) => first.localeCompare(second, "id")),
+    };
+  },
+
+  async getPublicTourismPage(options: TourismSearchRequest): Promise<Paginated<TourismSearchItem>> {
+    const publicWhere = { tenantId: options.tenantId, status: "PUBLISHED" as const, deletedAt: null };
+    const category = options.category ? { equals: escapeLike(options.category), mode: "insensitive" as const } : undefined;
+    const city = options.city ? { equals: escapeLike(options.city), mode: "insensitive" as const } : undefined;
+    const destinationWhere: Prisma.DestinationWhereInput = {
+      ...publicWhere, category, city,
+      OR: textSearch(["name", "shortDescription", "description", "city", "province"], options.search),
+    };
+    const attractionSearch = textSearch(["name", "description"], options.search);
+    const attractionWhere: Prisma.AttractionWhereInput = {
+      destination: { ...publicWhere, city },
+      AND: [
+        ...(category ? [{ OR: [{ category }, { destination: { category } }] }] : []),
+        ...(attractionSearch ? [{ OR: [
+          ...attractionSearch,
+          { destination: { OR: textSearch(["name", "city", "province"], options.search) } },
+        ] }] : []),
+      ],
+    };
+    const [destinationCount, attractionCount] = await Promise.all([
+      options.type === "attractions" ? 0 : prisma.destination.count({ where: destinationWhere }),
+      options.type === "destinations" ? 0 : prisma.attraction.count({ where: attractionWhere }),
+    ]);
+    return paginate(
+      options,
+      async () => destinationCount + attractionCount,
+      async ({ skip, take }) => {
+        const destinationTake = Math.min(take, Math.max(0, destinationCount - skip));
+        const attractionTake = Math.min(take - destinationTake, Math.max(0, attractionCount - Math.max(0, skip - destinationCount)));
+        const [destinations, attractions] = await Promise.all([
+          destinationTake ? prisma.destination.findMany({ where: destinationWhere, orderBy: newestFirst, skip, take: destinationTake }) : [],
+          attractionTake ? prisma.attraction.findMany({
+            where: attractionWhere,
+            orderBy: [{ destinationId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+            skip: Math.max(0, skip - destinationCount), take: attractionTake,
+            include: { destination: true },
+          }) : [],
+        ]);
+        return [
+          ...destinations.map((row): TourismSearchItem => ({
+            id: row.id, name: row.name, type: "destination", description: row.shortDescription || row.description,
+            image: row.mainImage, category: row.category, city: row.city,
+            destinationName: row.name, destinationSlug: row.slug, ticketPrice: row.ticketPrice.toNumber(),
+          })),
+          ...attractions.map((row): TourismSearchItem => ({
+            id: row.id, name: row.name, type: "attraction", description: row.description,
+            image: row.image || row.destination.mainImage, category: row.category, city: row.destination.city,
+            destinationName: row.destination.name, destinationSlug: row.destination.slug,
+            ticketPrice: row.ticketPrice.toNumber(),
+          })),
+        ];
+      },
+      (item) => item
+    );
+  },
+
   async getDestinations(options?: ContentFilter & { category?: string; isFeatured?: boolean }): Promise<DestinationItem[]> {
     const rows = await prisma.destination.findMany({
       where: {
