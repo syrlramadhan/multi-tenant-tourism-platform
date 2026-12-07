@@ -72,7 +72,7 @@ export type TourismSearchRequest = PageRequest & {
   search?: string;
   type: "all" | "destinations" | "attractions";
   category?: string;
-  city?: string;
+  province?: string;
 };
 export type TourismSearchItem = {
   id: string;
@@ -983,28 +983,28 @@ export const db = {
   // ---------------------------------------------------------------------------
   async getPublicTourismFilters(tenantId: string) {
     const where = { tenantId, status: "PUBLISHED" as const, deletedAt: null };
-    const [categories, cities, attractionCategories] = await Promise.all([
+    const [categories, provinces, attractionCategories] = await Promise.all([
       prisma.destination.findMany({ where, select: { category: true }, distinct: ["category"] }),
-      prisma.destination.findMany({ where, select: { city: true }, distinct: ["city"] }),
+      prisma.destination.findMany({ where, select: { province: true }, distinct: ["province"] }),
       prisma.attraction.findMany({ where: { destination: where }, select: { category: true }, distinct: ["category"] }),
     ]);
     return {
       categories: [...new Set([...categories, ...attractionCategories].map((row) => row.category).filter(Boolean))].sort((first, second) => first.localeCompare(second, "id")),
-      cities: cities.map((row) => row.city).filter(Boolean).sort((first, second) => first.localeCompare(second, "id")),
+      provinces: provinces.map((row) => row.province).filter(Boolean).sort((first, second) => first.localeCompare(second, "id")),
     };
   },
 
   async getPublicTourismPage(options: TourismSearchRequest): Promise<Paginated<TourismSearchItem>> {
     const publicWhere = { tenantId: options.tenantId, status: "PUBLISHED" as const, deletedAt: null };
     const category = options.category ? { equals: escapeLike(options.category), mode: "insensitive" as const } : undefined;
-    const city = options.city ? { equals: escapeLike(options.city), mode: "insensitive" as const } : undefined;
+    const province = options.province ? { equals: escapeLike(options.province), mode: "insensitive" as const } : undefined;
     const destinationWhere: Prisma.DestinationWhereInput = {
-      ...publicWhere, category, city,
+      ...publicWhere, category, province,
       OR: textSearch(["name", "shortDescription", "description", "city", "province"], options.search),
     };
     const attractionSearch = textSearch(["name", "description"], options.search);
     const attractionWhere: Prisma.AttractionWhereInput = {
-      destination: { ...publicWhere, city },
+      destination: { ...publicWhere, province },
       AND: [
         ...(category ? [{ OR: [{ category }, { destination: { category } }] }] : []),
         ...(attractionSearch ? [{ OR: [

@@ -86,9 +86,9 @@ export default async function PublicWebPage({
   const searchValue = (key: string) => typeof query[key] === "string" ? query[key].trim().slice(0, 120) : "";
   const tourismQuery = searchValue("q");
   const tourismCategory = searchValue("kategori");
-  const tourismCity = searchValue("kota");
+  const tourismProvince = searchValue("provinsi");
   const tourismType = searchValue("jenis") === "dtw" ? "attractions" : searchValue("jenis") === "destinasi" ? "destinations" : "all";
-  const hasTourismSearch = typeof query.q === "string" || !!(tourismCategory || tourismCity || tourismType !== "all");
+  const hasTourismSearch = typeof query.q === "string" || !!(tourismCategory || tourismProvince || tourismType !== "all");
   const emptyPage = { items: [], total: 0, page: 1 };
   const publishedPage = (section: SectionId) => ({
     tenantId: tenant.id,
@@ -123,10 +123,10 @@ export default async function PublicWebPage({
       section === "umkm" ? db.getGroceriesPage(publishedPage("umkm")) : emptyPage,
       section === "dokumentasi" ? db.getDocumentationsPage(publishedPage("dokumentasi")) : emptyPage,
       section === "dosen" ? db.getLecturers() : [],
-      tourismEnabled ? db.getPublicTourismFilters(tenant.id) : { categories: [], cities: [] },
+      tourismEnabled ? db.getPublicTourismFilters(tenant.id) : { categories: [], provinces: [] },
       tourismEnabled && hasTourismSearch ? db.getPublicTourismPage({
         tenantId: tenant.id, search: tourismQuery, type: tourismType, category: tourismCategory,
-        city: tourismCity, page: Number(query.halaman), pageSize: TOURISM_SEARCH_PAGE_SIZE,
+        province: tourismProvince, page: Number(query.halaman), pageSize: TOURISM_SEARCH_PAGE_SIZE,
       }) : emptyPage,
     ]);
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
@@ -213,7 +213,7 @@ export default async function PublicWebPage({
     if (tourismQuery) pageQuery.set("q", tourismQuery);
     if (tourismType !== "all") pageQuery.set("jenis", tourismType === "attractions" ? "dtw" : "destinasi");
     if (tourismCategory) pageQuery.set("kategori", tourismCategory);
-    if (tourismCity) pageQuery.set("kota", tourismCity);
+    if (tourismProvince) pageQuery.set("provinsi", tourismProvince);
     if (page > 1) pageQuery.set("halaman", String(page));
     return `/${web}${pageQuery.size ? `?${pageQuery}` : ""}#jelajah`;
   };
@@ -318,7 +318,7 @@ export default async function PublicWebPage({
                 <RotateCcw className="h-3.5 w-3.5" />Reset
               </Link>}
             </div>
-            <form key={JSON.stringify([tourismQuery, tourismType, tourismCategory, tourismCity])} action={`/${web}#jelajah`} method="get" role="search" aria-label="Cari destinasi atau DTW" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+            <form key={JSON.stringify([tourismQuery, tourismType, tourismCategory, tourismProvince])} action={`/${web}#jelajah`} method="get" role="search" aria-label="Cari destinasi atau DTW" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div className="sm:col-span-2 min-w-0">
                 <label htmlFor="tourism-query" className="block text-xs font-medium text-[#273951] mb-1.5">Cari destinasi atau DTW</label>
                 <div className="relative">
@@ -342,10 +342,10 @@ export default async function PublicWebPage({
                 </select>
               </div>
               <div className="min-w-0">
-                <label htmlFor="tourism-city" className="block text-xs font-medium text-[#273951] mb-1.5">Kota / Kabupaten</label>
-                <select id="tourism-city" name="kota" defaultValue={tourismCity} className="h-11 w-full min-w-0 rounded-lg border border-[#e3e8ee] bg-white px-3 text-sm text-[#273951] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#533afd]/40">
-                  <option value="">Semua lokasi</option>
-                  {tourismFilters.cities.map((city) => <option key={city} value={city}>{city}</option>)}
+                <label htmlFor="tourism-province" className="block text-xs font-medium text-[#273951] mb-1.5">Provinsi</label>
+                <select id="tourism-province" name="provinsi" defaultValue={tourismProvince} className="h-11 w-full min-w-0 rounded-lg border border-[#e3e8ee] bg-white px-3 text-sm text-[#273951] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#533afd]/40">
+                  <option value="">Semua provinsi</option>
+                  {tourismFilters.provinces.map((province) => <option key={province} value={province}>{province}</option>)}
                 </select>
               </div>
               <Button type="submit" className="h-11 w-full"><Search className="h-4 w-4" />Cari</Button>

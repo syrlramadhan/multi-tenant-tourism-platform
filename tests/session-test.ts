@@ -63,8 +63,9 @@ test("homepage tourism search filters destinations and DTW without exposing priv
       id, tenantId: index === 10 ? "tenant-a" : "tenant-b", slug: id, name: `${prefix} Coast ${index}`,
       shortDescription: "Public tourism information", description: "Complete tourism description",
       category: index >= 8 ? `QA Private Category ${run}` : index === 7 ? "QA History" : "QA Nature",
-      city: index >= 8 ? `QA Private City ${run}` : index === 7 ? "QA Other City" : "QA City",
-      province: "QA Province", address: "QA Address", mainImage: "/images/seed/pulau-1.webp",
+      city: index === 6 ? "QA Second City" : "QA City",
+      province: index >= 8 ? `QA Private Province ${run}` : index === 7 ? "QA Other Province" : "QA Province",
+      address: "QA Address", mainImage: "/images/seed/pulau-1.webp",
       gallery: [], facilities: [], openingHours: "08:00 - 17:00", ticketPrice: 15000,
       status: index === 8 ? "DRAFT" : "PUBLISHED", deletedAt: index === 9 ? new Date() : null,
       createdById: "user-superadmin", updatedById: "user-superadmin", createdAt: new Date(Date.now() + index),
@@ -86,7 +87,9 @@ test("homepage tourism search filters destinations and DTW without exposing priv
     assert.deepEqual(cave.items.map((item) => item.id), [attractionId]);
     assert.equal(cave.items[0].image, "/images/seed/pulau-1.webp", "DTW without photos uses the destination photo");
     assert.equal((await db.getPublicTourismPage({ ...options, category: "QA History" })).total, 1);
-    assert.equal((await db.getPublicTourismPage({ ...options, city: "QA Other City" })).total, 1);
+    assert.equal((await db.getPublicTourismPage({ ...options, province: "QA Other Province" })).total, 1);
+    assert.equal((await db.getPublicTourismPage({ ...options, province: "qa province" })).total, 10, "Province includes destinations in different cities and their DTW");
+    assert.equal((await db.getPublicTourismPage({ ...options, province: "QA Province", type: "attractions" })).total, 3);
     assert.equal((await db.getPublicTourismPage({ ...options, category: "QA Cave" })).total, 3);
     assert.equal((await db.getPublicTourismPage({ ...options, search: `QA_100%_${run}` })).total, 1);
     assert.equal((await db.getPublicTourismPage({ ...options, search: "QA-no-match-" + run })).total, 0);
@@ -95,23 +98,26 @@ test("homepage tourism search filters destinations and DTW without exposing priv
     assert.ok(filters.categories.includes("QA Cave"));
     assert.equal(filters.categories.includes(`QA Private Category ${run}`), false);
     assert.equal(filters.categories.includes(`QA Private DTW ${run}`), false);
-    assert.equal(filters.cities.includes(`QA Private City ${run}`), false);
-    const query = new URLSearchParams({ q: prefix, jenis: "destinasi", kategori: "QA Nature", kota: "QA City" });
+    assert.ok(filters.provinces.includes("QA Province"));
+    assert.equal(filters.provinces.includes(`QA Private Province ${run}`), false);
+    const query = new URLSearchParams({ q: prefix, jenis: "destinasi", kategori: "QA Nature", provinsi: "QA Province" });
     const response = await fetch(new URL(`/web-b?${query}`, base));
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.ok(html.includes('name="q"'));
     assert.ok(html.includes('name="jenis"'));
     assert.ok(html.includes('name="kategori"'));
-    assert.ok(html.includes('name="kota"'));
+    assert.ok(html.includes('name="provinsi"'));
+    assert.equal(html.includes('name="kota"'), false);
     assert.ok(html.includes("halaman=2"));
     assert.ok(html.includes("kategori=QA+Nature"));
+    assert.ok(html.includes("provinsi=QA+Province"), "Pagination retains the province filter");
     const browse = await (await fetch(new URL("/web-b?q=&jenis=semua", base))).text();
     assert.ok(browse.includes("hasil ditemukan"), "Submitting an empty search browses all public results");
     assert.equal(html.includes(`${prefix} Coast 8`), false);
     assert.equal(html.includes(`${prefix} Coast 9`), false);
     assert.equal(html.includes(`${prefix} Coast 10`), false);
-    const dtwHtml = await (await fetch(new URL(`/web-b?q=QACave${run}&jenis=dtw`, base))).text();
+    const dtwHtml = await (await fetch(new URL(`/web-b?q=QACave${run}&jenis=dtw&provinsi=QA+Province`, base))).text();
     assert.ok(dtwHtml.includes(`/web-b/destinasi/${ids[0]}#dtw-${attractionId}`));
     const detail = await (await fetch(new URL(`/web-b/destinasi/${ids[0]}`, base))).text();
     assert.ok(detail.includes(`id="dtw-${attractionId}"`));
