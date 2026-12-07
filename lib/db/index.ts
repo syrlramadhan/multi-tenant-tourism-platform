@@ -33,6 +33,7 @@ import {
   type LecturerItem,
 } from "./mock-data";
 import { toSocialLinks, type SocialLinks } from "../social-links";
+import { INDONESIAN_PROVINCES, normalizeIndonesianProvince } from "../indonesia-provinces";
 
 function createPrismaClient() {
   // Password hashes are only loaded by queries that opt back in (login).
@@ -983,21 +984,28 @@ export const db = {
   // ---------------------------------------------------------------------------
   async getPublicTourismFilters(tenantId: string) {
     const where = { tenantId, status: "PUBLISHED" as const, deletedAt: null };
-    const [categories, provinces, attractionCategories] = await Promise.all([
+    const [categories, attractionCategories] = await Promise.all([
       prisma.destination.findMany({ where, select: { category: true }, distinct: ["category"] }),
-      prisma.destination.findMany({ where, select: { province: true }, distinct: ["province"] }),
       prisma.attraction.findMany({ where: { destination: where }, select: { category: true }, distinct: ["category"] }),
     ]);
     return {
       categories: [...new Set([...categories, ...attractionCategories].map((row) => row.category).filter(Boolean))].sort((first, second) => first.localeCompare(second, "id")),
-      provinces: provinces.map((row) => row.province).filter(Boolean).sort((first, second) => first.localeCompare(second, "id")),
+      provinces: [...INDONESIAN_PROVINCES],
     };
   },
 
   async getPublicTourismPage(options: TourismSearchRequest): Promise<Paginated<TourismSearchItem>> {
     const publicWhere = { tenantId: options.tenantId, status: "PUBLISHED" as const, deletedAt: null };
     const category = options.category ? { equals: escapeLike(options.category), mode: "insensitive" as const } : undefined;
-    const province = options.province ? { equals: escapeLike(options.province), mode: "insensitive" as const } : undefined;
+    let province: Prisma.StringFilter | undefined;
+    if (options.province) {
+      const selectedProvince = normalizeIndonesianProvince(options.province);
+      if (!selectedProvince) return { items: [], total: 0, page: 1, totalPages: 1 };
+      const values = await prisma.destination.findMany({ where: publicWhere, select: { province: true }, distinct: ["province"] });
+      const matchingValues = values.filter((row) => normalizeIndonesianProvince(row.province) === selectedProvince).map((row) => row.province);
+      if (!matchingValues.length) return { items: [], total: 0, page: 1, totalPages: 1 };
+      province = { in: matchingValues };
+    }
     const destinationWhere: Prisma.DestinationWhereInput = {
       ...publicWhere, category, province,
       OR: textSearch(["name", "shortDescription", "description", "city", "province"], options.search),

@@ -30,6 +30,7 @@ import { SocialIcon } from "@/components/shared/social-icon";
 import { PaginationBar } from "@/components/ui/pagination";
 import { formatRupiah, formatIndonesianDate } from "@/lib/utils";
 import { canOptimizeImage } from "@/lib/destination-images";
+import { normalizeIndonesianProvince } from "@/lib/indonesia-provinces";
 import { SOCIAL_LABELS, SOCIAL_PLATFORMS } from "@/lib/social-links";
 import { PUBLIC_MODULES, getSpreadsheetGuideUsers, type PublicSection } from "@/lib/public-modules";
 import { PublicHeader } from "./public-header";
@@ -86,7 +87,7 @@ export default async function PublicWebPage({
   const searchValue = (key: string) => typeof query[key] === "string" ? query[key].trim().slice(0, 120) : "";
   const tourismQuery = searchValue("q");
   const tourismCategory = searchValue("kategori");
-  const tourismProvince = searchValue("provinsi");
+  const tourismProvince = normalizeIndonesianProvince(searchValue("provinsi")) ?? searchValue("provinsi");
   const tourismType = searchValue("jenis") === "dtw" ? "attractions" : searchValue("jenis") === "destinasi" ? "destinations" : "all";
   const hasTourismSearch = typeof query.q === "string" || !!(tourismCategory || tourismProvince || tourismType !== "all");
   const emptyPage = { items: [], total: 0, page: 1 };
