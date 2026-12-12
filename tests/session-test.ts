@@ -245,6 +245,7 @@ test("uploaded guide photos remain visible alongside spreadsheet accounts", {
     await client.user.create({ data: {
       id: userId, name: memberName, username: nim, email: `${nim}@mahasiswa.invalid`,
       passwordHash: INITIAL_USERS[0].passwordHash, avatarUrl: null,
+      socialLinks: { instagram: "https://www.instagram.com/qa.guide", tiktok: "https://www.tiktok.com/@qa.guide" },
     } });
     await client.userTenant.create({ data: { userId, tenantId: "tenant-b", roleId: role.id } });
     await client.user.createMany({ data: memberIds.slice(1).map((id, index) => ({
@@ -287,6 +288,10 @@ test("uploaded guide photos remain visible alongside spreadsheet accounts", {
     const memberHtml = await memberDetail.text();
     assert.ok(memberHtml.includes(memberName));
     assert.ok(memberHtml.includes(nim));
+    const memberContact = memberHtml.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? "";
+    assert.ok(memberContact.includes("Media Sosial Pemandu"), "Guide social links appear in contact even without WhatsApp");
+    assert.ok(memberContact.includes('href="https://www.instagram.com/qa.guide"'));
+    assert.ok(memberContact.includes('href="https://www.tiktok.com/@qa.guide"'));
     assert.equal(memberHtml.includes(`${nim}@mahasiswa.invalid`), false, "Member emails stay private");
     assert.equal((await fetch(new URL(`/web-a/tour-guides/${userId}`, base))).status, 404);
     const other = await (await fetch(new URL("/web-a/tour-guides", base))).text();
@@ -317,8 +322,29 @@ test("every public feature has linked details with tenant and publication checks
   const run = String(Date.now());
   const ids: string[] = [];
   const lecturerId = `qa-detail-lecturer-${run}`;
+  const uploaderId = `qa-detail-uploader-${run}`;
+  const destinationId = `qa-detail-destination-${run}`;
+  const socialLinks = {
+    instagram: "https://www.instagram.com/qa.uploader",
+    tiktok: "https://www.tiktok.com/@qa.uploader",
+    facebook: "https://www.facebook.com/qa.uploader",
+    youtube: "https://www.youtube.com/@qa.uploader",
+    x: "https://x.com/qa.uploader",
+    linkedin: "https://www.linkedin.com/in/qa.uploader",
+    github: "https://github.com/qa.uploader",
+  };
+  const assertContactSocialLinks = (html: string) => {
+    assert.ok(html.includes("Media Sosial Pengunggah"));
+    for (const url of Object.values(socialLinks)) assert.ok(html.includes(`href="${url}"`), url);
+    assert.ok(html.includes('target="_blank" rel="noopener noreferrer"'));
+    assert.ok(html.includes('title="Instagram - QA Social Uploader"'));
+  };
   const originalTenant = await db.getTenantById("tenant-b");
   try {
+    await client.user.create({ data: {
+      id: uploaderId, name: "QA Social Uploader", email: `qa-social-${run}@example.invalid`,
+      passwordHash: INITIAL_USERS[0].passwordHash, socialLinks,
+    } });
     for (const config of Object.values(CONTENT_MODULES)) {
       const publicModule = PUBLIC_MODULES.find((item) => item.feature === config.feature)!;
       const data: Record<string, unknown> = { tenantId: "tenant-b", status: "PUBLISHED" };
@@ -332,7 +358,7 @@ test("every public feature has linked details with tenant and publication checks
       }
       data[config.titleField] = `QA Detail ${config.label} ${run}`;
       if (config.hasSlug) data.slug = `qa-detail-${run}-${config.key}`;
-      const item = await CONTENT_STORES[config.key].create(data, "user-superadmin");
+      const item = await CONTENT_STORES[config.key].create(data, uploaderId);
       ids.push(item.id);
       const path = `/web-b/${publicModule.slug}/${item.id}`;
       const detail = await fetch(new URL(path, base));
@@ -340,6 +366,12 @@ test("every public feature has linked details with tenant and publication checks
       const html = await detail.text();
       assert.ok(html.includes(String(data[config.titleField])), config.label);
       assert.ok(html.includes(String(data.description)), "Full description");
+      assertContactSocialLinks(html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? "");
+      if (config.key === "accommodations") {
+        await client.accommodation.update({ where: { id: item.id }, data: { whatsappNumber: "" } });
+        const withoutPhone = await (await fetch(new URL(path, base))).text();
+        assertContactSocialLinks(withoutPhone.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? "");
+      }
       if (config.key === "accommodations") assert.equal((await fetch(new URL(`/akomodasi/${item.id}`, base), { headers: { "X-Web-Slug": "web-b" } })).status, 200, "Production-style clean URLs work");
       const list = await (await fetch(new URL(`/web-b/${publicModule.slug}`, base))).text();
       assert.ok(list.includes(path), `${config.label} card links to its detail`);
@@ -361,6 +393,15 @@ test("every public feature has linked details with tenant and publication checks
     assert.equal((await fetch(new URL(`/web-a/dosen/${lecturerId}`, base))).status, 200, "Dosen remain global");
     const destination = (await db.getDestinations({ tenantId: "tenant-b", status: "PUBLISHED" }))[0];
     if (destination) assert.equal((await fetch(new URL(`/web-b/destinasi/${destination.slug}`, base))).status, 200);
+    await client.destination.create({ data: {
+      id: destinationId, tenantId: "tenant-b", name: "QA Social Destination", slug: destinationId,
+      category: "Wisata Alam", shortDescription: "QA social contact", description: "QA social contact details",
+      address: "QA Address", city: "QA City", province: "Bali", mainImage: "/images/seed/pulau-1.webp",
+      gallery: [], facilities: [], openingHours: "08:00 - 17:00", ticketPrice: 0,
+      status: "PUBLISHED", createdById: uploaderId, updatedById: uploaderId,
+    } });
+    const destinationHtml = await (await fetch(new URL(`/web-b/destinasi/${destinationId}`, base))).text();
+    assertContactSocialLinks(destinationHtml.split("</main>")[0]);
     assert.equal((await fetch(new URL("/web-b/unknown-feature/missing", base))).status, 404);
     assert.equal((await fetch(new URL("/web-b/akomodasi/missing", base))).status, 404);
   } finally {
@@ -376,6 +417,8 @@ test("every public feature has linked details with tenant and publication checks
     await client.grocery.deleteMany({ where });
     await client.documentation.deleteMany({ where });
     await client.lecturer.deleteMany({ where: { id: lecturerId } });
+    await client.destination.deleteMany({ where: { id: destinationId } });
+    await client.user.deleteMany({ where: { id: uploaderId } });
     await client.$disconnect();
   }
 });

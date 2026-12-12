@@ -13,6 +13,7 @@ import {
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { db } from "@/lib/db";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
+import { ContactSocialLinks } from "@/components/shared/contact-social-links";
 import { ImageSlider } from "@/components/shared/image-slider";
 import { canOptimizeImage } from "@/lib/destination-images";
 import { Badge } from "@/components/ui/badge";
@@ -269,6 +270,7 @@ export default async function ScopedDestinationDetailPage({
                 label="Hubungi via WhatsApp"
                 message={`Halo, saya ingin menanyakan informasi pemesanan tiket untuk: ${destination.name}`}
               />
+              <ContactSocialLinks links={creator?.socialLinks} name={creator?.name} />
             </Card>
           </div>
         </div>

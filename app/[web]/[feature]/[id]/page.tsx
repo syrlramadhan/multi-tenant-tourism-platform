@@ -9,10 +9,10 @@ import { PUBLIC_MODULES, getSpreadsheetGuideUsers } from "@/lib/public-modules";
 import { isWebSlug, resolveCurrentTenant } from "@/lib/tenant/resolver";
 import { canOptimizeImage } from "@/lib/destination-images";
 import { formatIndonesianDate, formatRupiah } from "@/lib/utils";
-import { SOCIAL_LABELS, SOCIAL_PLATFORMS } from "@/lib/social-links";
+import { SOCIAL_PLATFORMS } from "@/lib/social-links";
 import { ImageSlider } from "@/components/shared/image-slider";
 import { WhatsAppButton } from "@/components/shared/whatsapp-button";
-import { SocialIcon } from "@/components/shared/social-icon";
+import { ContactSocialLinks } from "@/components/shared/contact-social-links";
 import { Badge } from "@/components/ui/badge";
 import { SiteFooter } from "../../site-footer";
 
@@ -87,6 +87,8 @@ export default async function PublicFeatureDetailPage({ params, searchParams }: 
     .map(text).find(Boolean) || publicModule.label;
   const location = text("location") || text("address");
   const creator = text("createdById") ? await db.getUserById(text("createdById")) : null;
+  const socialContact = member ?? creator;
+  const hasSocialLinks = SOCIAL_PLATFORMS.some((platform) => socialContact?.socialLinks?.[platform]);
   const details = fields.filter((field) => {
     const value = record[field.key];
     return field.key !== titleField && field.key !== "description" && field.type !== "image" && field.type !== "images"
@@ -157,17 +159,13 @@ export default async function PublicFeatureDetailPage({ params, searchParams }: 
                 <ExternalLink className="h-4 w-4" />{field.key === "mediaUrl" ? "Buka Media" : "Media Sosial"}
               </a>)}
             </div>}
-            {member && <div className="flex flex-wrap gap-3">
-              {SOCIAL_PLATFORMS.map((platform) => member.socialLinks?.[platform] ? <a key={platform} href={member.socialLinks[platform]} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABELS[platform]} title={SOCIAL_LABELS[platform]} className="text-[#533afd]">
-                <SocialIcon platform={platform} className="h-5 w-5" />
-              </a> : null)}
-            </div>}
           </div>
-          {phone && <aside className="lg:col-span-4 min-w-0 border-t lg:border-t-0 lg:border-l border-[#e3e8ee] pt-5 lg:pt-0 lg:pl-6">
+          {(phone || hasSocialLinks) && <aside className="lg:col-span-4 min-w-0 border-t lg:border-t-0 lg:border-l border-[#e3e8ee] pt-5 lg:pt-0 lg:pl-6">
             <div className="lg:sticky lg:top-24 space-y-4">
               <h2 className="text-lg font-medium">Kontak</h2>
               <p className="text-sm text-[#64748d] break-words">{title}</p>
               <WhatsAppButton phone={phone} label="Hubungi via WhatsApp" className="w-full" message={`Halo, saya ingin menanyakan tentang ${publicModule.label.toLowerCase()}: ${title}`} />
+              <ContactSocialLinks links={socialContact?.socialLinks} name={socialContact?.name} label={member ? "Media Sosial Pemandu" : "Media Sosial Pengunggah"} />
             </div>
           </aside>}
         </div>
